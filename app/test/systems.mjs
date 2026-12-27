@@ -56,8 +56,8 @@ function installOnAndroid(apk) {
   return () => console.log(adb('logcat', '-d', '-b', 'crash'))
 }
 
-/** Opens the app the way the home screen does. */
-const openOnAndroid = (launcher) => adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN', '-c', `android.intent.category.${launcher}`, '-p', APP)
+/** Looks for the app the way a home screen does and opens it. */
+const openOnAndroid = (launcher) => adb('shell', 'monkey', '-p', APP, '-c', `android.intent.category.${launcher}`, '1')
 const closeOnAndroid = () => adb('shell', 'am', 'force-stop', APP)
 const takePictureOfAndroid = () => execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 50_000_000 })
 
