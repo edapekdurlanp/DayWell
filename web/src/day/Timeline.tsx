@@ -38,10 +38,15 @@ export function Timeline({ date, now, settings, items, onOpen, onMove, onPickHou
   const minutesNow = minutesInto(date, localTime(now.date, now.minutes))
   const canDrag = ({ block, start }: DayItem) => block !== undefined && !block.isTaskCompleted && start > minutesNow
 
-  // What matters most must not be out of sight: the first proposed place, or else the present.
+  // What matters most is in the middle: the first proposed place, or else the present, with what comes next below it.
   const mostImportant = items.find((item) => item.isProposed)?.key ?? NOW
   useEffect(() => {
-    hours.current?.querySelector(`[data-key="${mostImportant}"]`)?.scrollIntoView({ block: 'nearest' })
+    const element = hours.current?.querySelector<HTMLElement>(`[data-key="${mostImportant}"]`)
+    const view = hours.current?.parentElement
+
+    if (element && view) {
+      view.scrollTop = element.offsetTop + element.offsetHeight / 2 - view.clientHeight / 2
+    }
   }, [mostImportant])
 
   function startOf(event: PointerEvent, item: DayItem) {
