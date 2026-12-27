@@ -12,8 +12,14 @@ public static class DatabaseRegistration
 
         builder.Services.AddDbContext<AppDbContext>(options => options
             .UseNpgsql(ConnectionString.Normalize(connection), npgsql => npgsql.ConfigureDataSource(source =>
+            {
                 // Nobody signs in to the database with Kerberos, and the small container image does not have it.
-                source.ConnectionStringBuilder.GssEncryptionMode = GssEncryptionMode.Disable))
+                source.ConnectionStringBuilder.GssEncryptionMode = GssEncryptionMode.Disable;
+
+                // Neon suspends an unused database after five minutes and drops its connections. The pool has to give them up
+                // earlier (after one to two minutes), or the next request would get a dead one.
+                source.ConnectionStringBuilder.ConnectionIdleLifetime = 60;
+            }))
             .UseSnakeCaseNamingConvention());
     }
 
