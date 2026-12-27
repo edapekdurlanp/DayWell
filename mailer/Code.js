@@ -54,6 +54,11 @@ function answer(error) {
 
 /** Returns what went wrong, or null. */
 function send(mail) {
+  // MailApp would read "a@example.com,b@example.com" as two recipients.
+  if (!/^[^\s@,;:<>()[\]"\\]+@[^\s@,;:<>()[\]"\\]+$/.test(mail.to)) {
+    return 'not one address'
+  }
+
   // The server asks again when an answer takes too long. The mail itself should still arrive only once.
   const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(mail), Utilities.Charset.UTF_8)
   const key = Utilities.base64Encode(digest)

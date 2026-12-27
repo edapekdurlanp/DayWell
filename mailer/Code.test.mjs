@@ -45,7 +45,7 @@ class Google {
       MailApp: {
         getRemainingDailyQuota: () => google.quota,
         sendEmail(message) {
-          if (!message.to.includes('@')) {
+          if (!message.to.includes('.')) {
             throw new Error(`Invalid email: ${message.to}`)
           }
           google.mails.push({ ...message })
@@ -140,9 +140,17 @@ test('says that the limit for the day is reached', () => {
   assert.equal(google.mails.length, 1)
 })
 
+test('sends to one address and not to a list', () => {
+  for (const to of ['ada@example.com,kerem@example.com', 'ada@example.com;x', 'Ada <ada@example.com>', 'ada@example.com\n', 'ada', '', null]) {
+    assert.deepEqual(google.post({ secret: 'gizli', mail: { ...mail, to } }), { ok: false, error: 'not one address' })
+  }
+
+  assert.deepEqual(google.mails, [])
+})
+
 test('keeps addresses out of its answers', () => {
-  assert.deepEqual(google.post({ secret: 'gizli', mail: { ...mail, to: 'ada' } }), { ok: false, error: 'failed' })
-  assert.match(google.log.join(), /Invalid email: ada/)
+  assert.deepEqual(google.post({ secret: 'gizli', mail: { ...mail, to: 'ada@yok' } }), { ok: false, error: 'failed' })
+  assert.match(google.log.join(), /Invalid email: ada@yok/)
   assert.deepEqual(google.post('{'), { ok: false, error: 'failed' })
 })
 

@@ -44,6 +44,11 @@ public sealed class AccountTests(DayWellApp app) : ApiTest(app)
 
     [Theory]
     [InlineData("adres degil", "uzun bir parola")]
+    [InlineData("ada@example.com,x", "uzun bir parola")]
+    [InlineData("ada@example.com;kerem@example.com", "uzun bir parola")]
+    [InlineData("Ada <ada@example.com>", "uzun bir parola")]
+    [InlineData("\"ada,kerem\"@example.com", "uzun bir parola")]
+    [InlineData("ada@example.com\n", "uzun bir parola")]
     [InlineData("yeni@example.com", "kisa")]
     [InlineData("", "uzun bir parola")]
     public async Task Invalid_registrations_are_refused(string email, string password)

@@ -3,9 +3,16 @@ using System.ComponentModel.DataAnnotations;
 namespace DayWell.Api.Accounts;
 
 public sealed record RegisterRequest(
-    [Required, EmailAddress, StringLength(254)] string Email,
+    [Required, RegularExpression(RegisterRequest.OneAddress), StringLength(254)] string Email,
     [Required, StringLength(128, MinimumLength = 8)] string Password,
-    string? TimeZone = null);
+    string? TimeZone = null)
+{
+    /// <summary>
+    /// Only the simple form, name@domain. [EmailAddress] also accepts "ada@example.com,x", which some mail services
+    /// read as a list of two addresses.
+    /// </summary>
+    private const string OneAddress = """[^\s@,;:<>()\[\]"\\]+@[^\s@,;:<>()\[\]"\\]+""";
+}
 
 public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
 
