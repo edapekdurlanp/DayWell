@@ -4,11 +4,15 @@
 
 Gününü planlayan bir web takvimi. Derslerini ve toplantılarını girersin, yapman gereken işlerin süresini ve son gününü yazarsın, DayWell de bu işleri boş saatlerine yerleştirir. Araya yeni bir şey girerse önce yeni planı gösterir, sen onaylamadan hiçbir işi taşımaz.
 
+**[DayWell'i tarayıcıda aç](https://daywell-py5k.onrender.com)** ve "Üye olmadan dene"ye bas. Ücretsiz sunucuda durduğu için, bir süredir kimse girmediyse ilk açılış yaklaşık bir dakika sürer.
+
 ![Masa takviminin yaprağı döner, deneme takvimi açılır, saat 14:00 için bir toplantı eklenir ve DayWell'in önerdiği yeni plan onaylanır](docs/images/daywell.webp)
 
 ## Dene
 
-Docker kuruluysa tek komut yeter:
+Canlı sürüm: [uygulama](https://daywell-py5k.onrender.com) ve [API belgesi](https://daywell-py5k.onrender.com/docs). Orada e-posta gönderimi henüz kapalı, bu yüzden hatırlatma gelmez.
+
+Hepsini kendi bilgisayarında denemek için, Docker kuruluysa tek komut yeter:
 
 ```sh
 docker compose up --build
@@ -103,7 +107,7 @@ Bundan sonra `main` dalındaki her değişiklik, testleri geçerse kendiliğinde
 
 ## In English
 
-DayWell is a web calendar that plans your day. You enter fixed events and tasks with a duration and a deadline, and it places the tasks into your free time. When something new gets in the way, it shows what would move and waits for your approval. The backend is C# (ASP.NET Core 10, EF Core, PostgreSQL), the frontend is React with a 3D desk calendar drawn in three.js. Code and comments are in English, the interface is in Turkish. Run `docker compose up --build`, open <http://localhost:8080> and click "Üye olmadan dene" to try it without an account.
+DayWell is a web calendar that plans your day. You enter fixed events and tasks with a duration and a deadline, and it places the tasks into your free time. When something new gets in the way, it shows what would move and waits for your approval. The backend is C# (ASP.NET Core 10, EF Core, PostgreSQL), the frontend is React with a 3D desk calendar drawn in three.js. Code and comments are in English, the interface is in Turkish. Open the [live app](https://daywell-py5k.onrender.com) and click "Üye olmadan dene" to try it without an account; the free server may need about a minute to wake up. To run it yourself, use `docker compose up --build` and open <http://localhost:8080>.
 
 ## Haklar
 
