@@ -28,9 +28,11 @@ public static class TaskEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    private static async Task<Ok<List<TaskResponse>>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken cancellation)
+    private static async Task<Ok<List<TaskResponse>>> List(
+        ClaimsPrincipal user, AppDbContext db, TimeProvider clock, CancellationToken cancellation)
     {
         var userId = user.Id();
+        var calendar = await db.Calendars.FindAsync([userId], cancellation) ?? throw new UserGoneException();
         var completed = db.Tasks
             .Where(task => task.UserId == userId && task.CompletedAt != null)
             .OrderByDescending(task => task.CompletedAt)
@@ -47,15 +49,21 @@ public static class TaskEndpoints
             .ThenBy(task => task.CreatedAt)
             .ToListAsync(cancellation);
 
-        return TypedResults.Ok(tasks.ConvertAll(ToResponse));
+        return TypedResults.Ok(tasks.ConvertAll(task => ToResponse(task, calendar.Now(clock))));
     }
 
-    private static Task<Results<Created<TaskResponse>, ProblemHttpResult>> Create(
-        TaskRequest request, ClaimsPrincipal user, AppDbContext db, CalendarWriter calendars, TimeProvider clock, CancellationToken cancellation) =>
-        calendars.ChangeAsync<Results<Created<TaskResponse>, ProblemHttpResult>>(
+    private static async Task<Results<Created<TaskResponse>, ProblemHttpResult>> Create(
+        TaskRequest request, ClaimsPrincipal user, AppDbContext db, CalendarWriter calendars, TimeProvider clock, CancellationToken cancellation)
+    {
+        TaskItem? task = null;
+        var now = default(DateTime);
+
+        var problem = await calendars.ChangeAsync<ProblemHttpResult?>(
             user.Id(),
             async calendar =>
             {
+                now = calendar.Now(clock);
+
                 if (DeadlineProblem(request.Deadline, calendar, clock) is { } problem)
                 {
                     return problem;
@@ -66,13 +74,16 @@ public static class TaskEndpoints
                     return TooManyTasks();
                 }
 
-                var task = new TaskItem { UserId = calendar.UserId, Title = request.Title, CreatedAt = clock.GetUtcNow() };
+                task = new TaskItem { UserId = calendar.UserId, Title = request.Title, CreatedAt = clock.GetUtcNow() };
                 Copy(request, task);
                 db.Tasks.Add(task);
-
-                return TypedResults.Created($"/api/tasks/{task.Id}", ToResponse(task));
+                return null;
             },
             cancellation);
+
+        // The task has been planned by now, so the answer already says where it went.
+        return task is null ? problem! : TypedResults.Created($"/api/tasks/{task.Id}", ToResponse(task, now));
+    }
 
     private static Task<Results<NoContent, ProblemHttpResult>> Update(
         Guid id,
@@ -195,7 +206,7 @@ public static class TaskEndpoints
     private static ProblemHttpResult TooManyTasks() =>
         Problems.LimitReached($"A calendar holds at most {Limits.OpenTasksPerUser} open tasks.");
 
-    private static TaskResponse ToResponse(TaskItem task) => new(
+    private static TaskResponse ToResponse(TaskItem task, DateTime now) => new(
         task.Id,
         task.Title,
         task.Minutes,
@@ -203,5 +214,5 @@ public static class TaskEndpoints
         task.Priority,
         task.CompletedAt is not null,
         task.CompletedAt is null ? Math.Max(0, task.Minutes - task.Blocks.Sum(block => block.Range.Minutes)) : 0,
-        task.Blocks.Count > 0 ? task.Blocks.Max(block => block.End) : null);
+        task.CompletedAt is null ? task.Blocks.Where(block => block.End > now).Min(block => (DateTime?)block.Start) : null);
 }

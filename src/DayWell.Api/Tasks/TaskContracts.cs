@@ -22,7 +22,7 @@ public sealed record TaskRequest(
 }
 
 /// <param name="UnplacedMinutes">Minutes for which there is no room before the deadline.</param>
-/// <param name="PlannedUntil">When the last planned block ends. In the past, the task is waiting to be ticked off.</param>
+/// <param name="NextStart">Start of the block that is under way or comes next. Null when all planned time has passed.</param>
 public sealed record TaskResponse(
     Guid Id,
     string Title,
@@ -31,7 +31,7 @@ public sealed record TaskResponse(
     Priority Priority,
     bool IsCompleted,
     int UnplacedMinutes,
-    DateTime? PlannedUntil);
+    DateTime? NextStart);
 
 public sealed record MoveBlockRequest([CalendarDate] DateTime Start) : IValidatableObject
 {

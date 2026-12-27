@@ -16,8 +16,28 @@ public sealed class TaskTests(DayWellApp app) : ApiTest(app)
         // From 11 to 12, then after the lunch break.
         Assert.Equal(["Rapor 04 11:00-12:00", "Rapor 04 13:00-15:00"], await user.BlocksAsync());
         Assert.Equal(0, (await user.TaskAsync("Rapor")).GetProperty("unplacedMinutes").GetInt32());
-        Assert.Equal("2027-01-04T15:00", (await user.TaskAsync("Rapor")).GetProperty("plannedUntil").GetString());
         Assert.Null(await user.ProposalAsync());
+    }
+
+    [Fact]
+    public async Task The_next_block_of_a_task_is_known_until_all_of_its_time_has_passed()
+    {
+        var user = await TestUser.RegisterAsync(App);
+        await user.AddEventAsync("Ders", "04 09:00", "04 11:00");
+
+        // The answer to the request already says where the task went.
+        using var response = await user.TrySendAsync(HttpMethod.Post, "/api/tasks", TestUser.WorkItem("Rapor", 180, "06"));
+        Assert.Equal("2027-01-04T11:00", (await TestUser.JsonAsync(response)).GetProperty("nextStart").GetString());
+
+        async Task<string?> NextAsync(string time)
+        {
+            ItIsNow(time);
+            return (await user.TaskAsync("Rapor")).GetProperty("nextStart").GetString();
+        }
+
+        Assert.Equal("2027-01-04T11:00", await NextAsync("04 11:59"));
+        Assert.Equal("2027-01-04T13:00", await NextAsync("04 12:00"));
+        Assert.Null(await NextAsync("04 15:00"));
     }
 
     [Fact]
