@@ -186,6 +186,53 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
     }
 
     [Fact]
+    public async Task Two_copies_of_an_app_do_not_lose_each_others_work()
+    {
+        var account = await TestUser.RegisterAsync(App);
+        var old = await Phone.SignedInAsync(App, account);
+        await old.User.AddTaskAsync("Rapor", 60, "06");
+        await old.SyncAsync();
+
+        // The new phone is set up from the backup of the old one, and both are used from then on.
+        var copy = old.Copy(App);
+        App.Clock.Now += TimeSpan.FromMinutes(1);
+        await copy.User.AddTaskAsync("Kitap", 60, "06");
+        await copy.SyncAsync();
+        App.Clock.Now += TimeSpan.FromMinutes(1);
+        await old.User.AddTaskAsync("Film", 60, "06");
+
+        using var refusal = await old.SendAsync(old.NextSync());
+        Assert.Equal(HttpStatusCode.Unauthorized, refusal.StatusCode);
+        Assert.Equal("signed_out", (await TestUser.JsonAsync(refusal)).GetProperty("code").GetString());
+
+        await old.SignInAgainAsync(account);
+        await copy.SyncAsync();
+        string[] all = ["Rapor 04 09:00-10:00", "Kitap 04 10:00-11:00", "Film 04 11:00-12:00"];
+        Assert.Equal(all, await account.BlocksAsync());
+        Assert.Equal(all, await old.User.BlocksAsync());
+        Assert.Equal(all, await copy.User.BlocksAsync());
+    }
+
+    [Fact]
+    public async Task An_app_from_an_old_backup_has_to_sign_in_again()
+    {
+        var account = await TestUser.RegisterAsync(App);
+        var phone = await Phone.SignedInAsync(App, account);
+        var backup = phone.Copy(App);
+        await phone.User.AddTaskAsync("Rapor", 60, "06");
+        await phone.SyncAsync();
+        await phone.User.AddTaskAsync("Kitap", 60, "06");
+        await phone.SyncAsync();
+
+        using var refusal = await backup.SendAsync(backup.NextSync());
+        Assert.Equal(HttpStatusCode.Unauthorized, refusal.StatusCode);
+
+        await backup.SignInAgainAsync(account);
+        Assert.Equal(await phone.User.BlocksAsync(), await backup.User.BlocksAsync());
+        Assert.Equal(0, await phone.SyncAsync());
+    }
+
+    [Fact]
     public async Task A_long_time_without_a_connection_is_caught_up_in_several_steps()
     {
         var account = await TestUser.RegisterAsync(App);
@@ -317,7 +364,7 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
         var phone = await Phone.SignedInAsync(App, await TestUser.RegisterAsync(App));
 
         using var answer = await phone.SendAsync($$"""
-            {"version":null,"operations":[{"number":1,"id":"{{id}}","at":"2027-01-04T05:00:00Z","method":"POST","path":"/events","status":201,
+            {"version":null,"lastOperation":0,"operations":[{"number":1,"id":"{{id}}","at":"2027-01-04T05:00:00Z","method":"POST","path":"/events","status":201,
               "body":{"title":"Benim","start":"2027-01-06T10:00","end":"2027-01-06T11:00"} }]}
             """);
 
@@ -329,7 +376,7 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
     {
         { "no operations", "{}" },
         { "too many operations", Operations(count: 51, "/tasks") },
-        { "an operation without an id", """{"version":null,"operations":[{"number":1,"at":"2027-01-04T05:00:00Z","method":"GET","path":"/tasks","status":200}]}""" },
+        { "an operation without an id", """{"version":null,"lastOperation":0,"operations":[{"number":1,"at":"2027-01-04T05:00:00Z","method":"GET","path":"/tasks","status":200}]}""" },
     };
 
     [Theory]
@@ -379,6 +426,6 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
         var operations = Enumerable.Range(1, count).Select(number =>
             $$"""{"number":{{number}},"id":"{{Guid.CreateVersion7()}}","at":"2027-01-04T05:00:00Z","method":"POST","path":"{{path}}","status":204,"body":{{body}} }""");
 
-        return new StringBuilder("""{"version":null,"operations":[""").AppendJoin(',', operations).Append("]}").ToString();
+        return new StringBuilder("""{"version":null,"lastOperation":0,"operations":[""").AppendJoin(',', operations).Append("]}").ToString();
     }
 }

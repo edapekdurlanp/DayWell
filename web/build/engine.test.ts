@@ -4,6 +4,12 @@ import { pathToFileURL } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadEngine, type Engine } from '../src/device/engine.ts'
 
+interface Request {
+  version: number | null
+  lastOperation: number
+  operations: { number: number; path: string; body: object }[]
+}
+
 const file = resolve('engine/wwwroot/_framework/dotnet.js')
 
 /**
@@ -62,13 +68,13 @@ describe.skipIf(!existsSync(file) && !process.env.CI)('the engine', () => {
     engine.connect()
     expect(engine.pending()).toBe(1)
 
-    const { version, operations: [handover] } = engine.nextSync() as { version: number | null; operations: { number: number; path: string; body: object }[] }
-    expect(version).toBeNull()
+    const { version, lastOperation, operations: [handover] } = engine.nextSync() as Request
+    expect([version, lastOperation]).toEqual([null, 0])
     expect(handover?.path).toBe('/import')
 
     expect(engine.merge({ version: 7, lastOperation: handover?.number, calendar: handover?.body, rejected: [] })).toBe(0)
     expect(engine.pending()).toBe(0)
-    expect(engine.nextSync()).toEqual({ version: 7, operations: [] })
+    expect(engine.nextSync()).toEqual({ version: 7, lastOperation: handover?.number, operations: [] })
     expect(calendar()).toEqual(before)
   })
 })

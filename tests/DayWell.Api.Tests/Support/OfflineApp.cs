@@ -49,14 +49,28 @@ public sealed class Phone
         return phone;
     }
 
-    public async Task SignInAsync(TestUser account)
+    public Task SignInAsync(TestUser account)
+    {
+        _calendar.Connect();
+        return SignInAgainAsync(account);
+    }
+
+    /// <summary>The app goes on with the calendar of an account that it had been signed out of.</summary>
+    public async Task SignInAgainAsync(TestUser account)
     {
         using var answer = await Online.TrySendAsync(HttpMethod.Post, "/api/devices", new { email = account.Email, password = TestUser.Password });
         var token = (await TestUser.JsonAsync(answer)).GetProperty("token").GetString();
 
         _server.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        _calendar.Connect();
         await SyncAsync();
+    }
+
+    /// <summary>Another phone with everything that is on this one, as if it had been set up from a backup.</summary>
+    public Phone Copy(DayWellApp app)
+    {
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Authorization = _server.DefaultRequestHeaders.Authorization;
+        return new Phone(_clock, client) { _calendar = OfflineCalendar.Open(Saved, _clock) };
     }
 
     /// <summary>Sends what the server does not know yet and takes over its calendar. Returns how much was not possible any more.</summary>

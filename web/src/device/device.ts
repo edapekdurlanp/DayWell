@@ -281,27 +281,31 @@ export class Device {
   }
 
   /** Returns how many changes were not possible any more. */
-  async #exchange(token: string) {
+  #exchange(token: string) {
     const { engine, tell } = this.#parts
-    const request = await this.#exclusively(() => engine.nextSync())
-    const answer = await this.#askForAccount<{ calendar: unknown }>('POST', '/sync', request, token)
 
-    return this.#exclusively(async () => {
-      // Somebody may have signed out in the meantime.
-      if (this.#account?.token !== token) {
-        return 0
-      }
+    // If two windows asked at the same time, the server would take one of them for a copy of the app.
+    return lock('sync', async () => {
+      const request = await this.#exclusively(() => engine.nextSync())
+      const answer = await this.#askForAccount<{ calendar: unknown }>('POST', '/sync', request, token)
 
-      const hadPending = engine.pending() > 0
-      const count = engine.merge(answer)
+      return this.#exclusively(async () => {
+        // Somebody may have signed out in the meantime.
+        if (this.#account?.token !== token) {
+          return 0
+        }
 
-      if (hadPending || answer.calendar) {
-        await this.#save()
-        tell({ name: 'session' })
-        tell({ name: 'calendar' })
-      }
+        const hadPending = engine.pending() > 0
+        const count = engine.merge(answer)
 
-      return count
+        if (hadPending || answer.calendar) {
+          await this.#save()
+          tell({ name: 'session' })
+          tell({ name: 'calendar' })
+        }
+
+        return count
+      })
     })
   }
 
@@ -352,7 +356,7 @@ export class Device {
       return action()
     }
 
-    const turn = this.#turn.then(() => storageLock(start))
+    const turn = this.#turn.then(() => lock('calendar', start))
     this.#turn = turn.catch(() => undefined)
 
     return turn
@@ -360,5 +364,5 @@ export class Device {
 }
 
 /** Keeps other windows out. Some places have no locks, but those have no second window either. */
-const storageLock = <T>(action: () => Promise<T>): Promise<T> =>
-  globalThis.navigator?.locks ? (navigator.locks.request('calendar', action) as Promise<T>) : action()
+const lock = <T>(name: string, action: () => Promise<T>): Promise<T> =>
+  globalThis.navigator?.locks ? (navigator.locks.request(name, action) as Promise<T>) : action()

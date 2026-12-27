@@ -64,6 +64,7 @@ public static class DeviceEndpoints
 
         // By far the most frequent case: nothing has happened, neither here nor there.
         if (request.Operations.Count == 0
+            && !IsFromCopy(request, device)
             && await db.Calendars.AnyAsync(c => c.UserId == userId && c.Version == request.Version, cancellation))
         {
             return TypedResults.Ok(new SyncResponse(request.Version!.Value, device.LastOperation, null, []));
@@ -71,25 +72,44 @@ public static class DeviceEndpoints
 
         try
         {
-            return TypedResults.Ok(await calendars.LockAsync(
+            var response = await calendars.LockAsync(
                 userId,
                 async calendar =>
                 {
-                    await db.Tasks.Of(userId).Include(task => task.Blocks).LoadAsync(cancellation);
-
                     // The app may have sent the same operations twice at the same time.
                     await db.Entry(device).ReloadAsync(cancellation);
+
+                    if (IsFromCopy(request, device))
+                    {
+                        return null;
+                    }
+
+                    await db.Tasks.Of(userId).Include(task => task.Blocks).LoadAsync(cancellation);
                     var rejected = Repeat(request.Operations, calendar, device, clock.GetUtcNow());
 
                     return new SyncResponse(calendar.Version, device.LastOperation, CalendarSnapshot.Of(calendar), rejected);
                 },
-                cancellation));
+                cancellation);
+
+            return response is null
+                ? Problems.Unauthorized("signed_out", "This app is a copy of another one and has to sign in for itself.")
+                : TypedResults.Ok(response);
         }
         catch (DbUpdateException exception) when (exception.IsDuplicate())
         {
             return Problems.Conflict("id_taken", "An id in this request belongs to something else already.");
         }
     }
+
+    /// <summary>
+    /// A phone that was set up from the backup of another one has its token too. Then each of them would take what the other
+    /// has sent for something of its own that has arrived already, so the first one that notices has to get a new token.
+    /// </summary>
+    private static bool IsFromCopy(SyncRequest request, Device device) =>
+        device.LastOperation != 0
+        && device.LastOperation != request.LastOperation
+        // The app only does not know the number yet if the last answer has got lost, and then it sends the same again.
+        && request.Operations.All(operation => operation.Number != device.LastOperation);
 
     /// <summary>Does here what was done in the app. Returns what is not possible any more.</summary>
     private static List<long> Repeat(IEnumerable<Operation> operations, UserCalendar calendar, Device device, DateTimeOffset now)
