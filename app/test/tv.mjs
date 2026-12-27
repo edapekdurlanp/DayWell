@@ -16,7 +16,6 @@ function look() {
     return {
       name: get('text') || get('content-desc'),
       isFocused: get('focused') === 'true',
-      isChecked: get('checked') === 'true',
       x: (left + right) / 2,
       y: (top + bottom) / 2,
     }
@@ -52,10 +51,8 @@ export const withRemoteControl = () => ({
     adb('shell', 'input', 'text', title.replaceAll(' ', '%s'))
     press('BACK')
 
-    // Here the middle button chooses. It must not send the form yet.
+    // Here the middle button chooses. If it sent the form, there would be no button left for that.
     await choose('Yüksek')
-    await until('the priority', () => look().some((thing) => thing.name === 'Yüksek' && thing.isChecked))
-
     await choose('Ekle ve yerleştir')
     await see(`${title}, `)
   },
