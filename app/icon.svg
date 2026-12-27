@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="sky" cx="0.38" cy="0.28" r="0.95">
+      <stop offset="0" stop-color="#b4dcee" />
+      <stop offset="0.5" stop-color="#74bbdc" />
+      <stop offset="1" stop-color="#4a97bd" />
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)" />
+  <path d="M802.5 275.5 854.5 333.5A46 46 0 0 1 868 366V780a46 46 0 0 1-46 46H306a46 46 0 0 1-32.5-13.5L221.5 754.5Z" fill="#2b6a8a" opacity="0.38" />
+  <rect x="208" y="262" width="608" height="506" rx="46" fill="#c92f27" />
+  <rect x="250" y="316" width="524" height="404" rx="18" fill="#fdfdfb" />
+  <rect x="312" y="398" width="178" height="72" rx="16" fill="#17181c" />
+  <rect x="312" y="506" width="400" height="72" rx="16" fill="#5fcfa5" />
+  <rect x="312" y="614" width="264" height="36" rx="16" fill="#d9dbd8" />
+  <g fill="none" stroke-linecap="round" stroke-width="30">
+    <path d="M332 214v136M452 214v136M572 214v136M692 214v136" stroke="#17181c" />
+    <path d="M332 214v112M452 214v112M572 214v112M692 214v112" stroke="#f4f6f7" stroke-width="12" />
+  </g>
+</svg>

@@ -6,6 +6,13 @@ export interface Session {
   user: User | null
   /** False on a server without a mail provider, where reminders cannot arrive. */
   sendsEmail: boolean
+  /** Only in an app, which has a calendar of its own and works without an account as well. */
+  app?: {
+    /** How many changes have not reached the account yet. */
+    unsent: number
+    /** The account does not accept this device any more, so somebody has to sign in again. */
+    isSignedOut: boolean
+  }
 }
 
 export interface User {

@@ -7,6 +7,9 @@ namespace DayWell.Api.Tests;
 
 public sealed class SyncTests(DayWellApp app) : ApiTest(app)
 {
+    private const string Settings =
+        """{"timeZone":"Europe/Istanbul","dayStart":"09:00","dayEnd":"22:00","breakStart":null,"breakEnd":null,"planDays":[1]}""";
+
     private static readonly object InBerlin = new
     {
         timeZone = "Europe/Berlin",
@@ -167,6 +170,22 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
     }
 
     [Fact]
+    public async Task An_answer_that_comes_late_does_not_bring_an_old_calendar_back()
+    {
+        var account = await TestUser.RegisterAsync(App);
+        var phone = await Phone.SignedInAsync(App, account);
+        await account.AddTaskAsync("Rapor", 60, "06");
+
+        // As if the app were open in two windows that both ask.
+        using var late = await phone.SendAsync(phone.NextSync());
+        await account.AddTaskAsync("Kitap", 60, "06");
+        await phone.SyncAsync();
+        await phone.TakeAsync(late);
+
+        Assert.Equal(["Rapor 04 09:00-10:00", "Kitap 04 10:00-11:00"], await phone.User.BlocksAsync());
+    }
+
+    [Fact]
     public async Task A_long_time_without_a_connection_is_caught_up_in_several_steps()
     {
         var account = await TestUser.RegisterAsync(App);
@@ -218,6 +237,30 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
 
         Assert.Equal("Europe/Istanbul", (await phone.User.GetAsync("/api/settings")).GetProperty("timeZone").GetString());
         Assert.Equal(["Rapor 04 09:00-10:00", "Kitap 04 10:00-11:00"], await phone.User.BlocksAsync());
+    }
+
+    [Fact]
+    public async Task Two_full_calendars_become_one_but_nothing_grows_forever()
+    {
+        var account = await TestUser.RegisterAsync(App);
+
+        Assert.Equal(0, await RejectedAsync(events: 500));
+        Assert.Equal(0, await RejectedAsync(events: 500));
+        Assert.Equal(1, await RejectedAsync(events: 1));
+        Assert.Equal((HttpStatusCode.Conflict, "limit_reached"), await account.FailAsync(
+            HttpMethod.Post, "/api/events", new { title = "Ders", start = "2027-01-06T10:00", end = "2027-01-06T11:00" }));
+
+        // Another app hands over the calendar that was filled in there.
+        async Task<int> RejectedAsync(int events)
+        {
+            var phone = await Phone.SignedInAsync(App, account);
+            var list = string.Join(',', Enumerable.Range(0, events).Select(_ =>
+                $$"""{"id":"{{Guid.CreateVersion7()}}","event":{"title":"Ders","start":"2027-01-06T10:00","end":"2027-01-06T11:00"},"exceptions":[] }"""));
+
+            using var answer = await phone.SendAsync(
+                Operations(count: 1, "/import", $$"""{"settings":{{Settings}},"events":[{{list}}],"tasks":[] }"""));
+            return (await TestUser.JsonAsync(answer)).GetProperty("rejected").GetArrayLength();
+        }
     }
 
     [Fact]
@@ -320,11 +363,10 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
     [InlineData("""{"settings":SETTINGS,"events":[],"tasks":[{"id":"0198b0a0-0000-7000-8000-000000000002","task":{"title":"Rapor","minutes":60,"deadline":"2027-01-06"},"createdAt":"2027-01-04T05:00:00Z","completedAt":null,"blocks":[{"id":"0198b0a0-0000-7000-8000-000000000003","start":"2027-01-06T11:00","end":"2027-01-06T10:00","isPinned":false}]}]}""")]
     public async Task A_calendar_with_errors_is_not_taken_over(string calendar)
     {
-        const string settings = """{"timeZone":"Europe/Istanbul","dayStart":"09:00","dayEnd":"22:00","breakStart":null,"breakEnd":null,"planDays":[1]}""";
         var account = await TestUser.RegisterAsync(App);
         var phone = await Phone.SignedInAsync(App, account);
 
-        using var answer = await phone.SendAsync(Operations(count: 1, "/import", calendar.Replace("SETTINGS", settings)));
+        using var answer = await phone.SendAsync(Operations(count: 1, "/import", calendar.Replace("SETTINGS", Settings)));
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         Assert.Equal(1, (await TestUser.JsonAsync(answer)).GetProperty("rejected").GetArrayLength());

@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { send } from '../api/client.ts'
 import { useAccountChange } from '../api/queries.ts'
 import { addDays, browserTimeZone, type IsoDate } from '../calendar/dates.ts'
+import { isApp } from '../device/place.ts'
 import { Field, Form } from '../ui/form.tsx'
 import { notify } from '../ui/notices.ts'
 import { Panel } from '../ui/Panel.tsx'
@@ -45,7 +46,7 @@ export function Login({ sendsEmail, today, navigation, onDone }: LoginProps) {
 
       <h3>Hesabın yok mu?</h3>
       <div className="form-actions">
-        <TryButton today={today} navigation={navigation} />
+        {!isApp && <TryButton today={today} navigation={navigation} />}
         <button type="button" className="button" onClick={() => navigation.show({ name: 'register' })}>Üye ol</button>
       </div>
     </Panel>

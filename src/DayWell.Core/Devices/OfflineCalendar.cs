@@ -82,8 +82,9 @@ public sealed class OfflineCalendar
         var (version, lastOperation, calendar, rejected) = CalendarJson.Read<SyncResponse>(answer);
         _pending.RemoveAll(operation => operation.Number <= lastOperation);
 
-        // If somebody went on working in the meantime, the calendar will come with the answer to that.
-        if (_pending.Count == 0 && calendar is not null)
+        // If somebody went on working in the meantime, the calendar will come with the answer to that. An answer can also
+        // be late, if the app is open in two windows and the other one has asked again since.
+        if (_pending.Count == 0 && calendar is not null && (_version is null || version >= _version))
         {
             _calendar = calendar.ToCalendar();
             _version = version;

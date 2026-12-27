@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- Every phone downloads this, so whatever the calendar can do without stays out. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+
+    <!-- The trimmer warns about code that looks at types at run time. It only looks at DayWell.Core, which is kept whole. -->
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DayWell.Core\DayWell.Core.csproj" />
+
+    <!-- Requests are checked by looking at their attributes, so those must not be cut away. -->
+    <TrimmerRootAssembly Include="DayWell.Core" />
+  </ItemGroup>
+
+  <!-- The files of .NET itself have licenses that ask to be passed on with them. -->
+  <Target Name="AddLicenses" AfterTargets="Publish">
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT" DestinationFolder="$(PublishDir)" />
+  </Target>
+
+</Project>

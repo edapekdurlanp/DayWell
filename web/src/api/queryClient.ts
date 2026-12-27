@@ -1,4 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { isApp } from '../device/place.ts'
 import { notify } from '../ui/notices.ts'
 import { ApiError, messageOf } from './client.ts'
 import type { Session } from './types.ts'
@@ -16,7 +17,8 @@ const isSignedOut = (error: unknown) => error instanceof ApiError && error.code 
 const isTemporary = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status >= 500)
 
 function forgetUser(error: unknown) {
-  if (isSignedOut(error)) {
+  // An app keeps its calendar, whatever the server says.
+  if (isSignedOut(error) && !isApp) {
     queryClient.setQueryData<Session>(['session'], (session) => session && { ...session, user: null })
   }
 }
@@ -33,6 +35,10 @@ export const queryClient: QueryClient = new QueryClient({
     },
   }),
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: (failures, error) => failures < 3 && isTemporary(error) },
+    // Without a connection an app answers all the same, and the website has to say that it cannot.
+    queries: {
+      staleTime: 30_000, retry: (failures, error) => failures < 3 && isTemporary(error), networkMode: 'always', refetchOnReconnect: true,
+    },
+    mutations: { networkMode: 'always' },
   },
 })

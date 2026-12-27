@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { TryButton } from './account/AccountPanels.tsx'
+import { messageOf } from './api/client.ts'
 import { useCalendar, useProposal, useSession } from './api/queries.ts'
 import type { IsoDate, Month } from './calendar/dates.ts'
+import { isApp } from './device/place.ts'
 import type { Navigation, View } from './navigation.ts'
 import { concerns, mainDay } from './proposal/moves.ts'
 
@@ -22,7 +24,11 @@ export function BottomLine({ month, today, view, navigation }: Props) {
 
   if (session.isError || (isSignedIn && calendar.isError)) {
     const retry = () => void (session.isError ? session : calendar).refetch()
-    return <Line text="Takvime ulaşılamıyor."><button type="button" className="button is-primary" onClick={retry}>Yeniden dene</button></Line>
+    return (
+      <Line text={isApp ? messageOf(session.error ?? calendar.error) : 'Takvime ulaşılamıyor.'}>
+        <button type="button" className="button is-primary" onClick={retry}>Yeniden dene</button>
+      </Line>
+    )
   }
 
   if (!session.data) {

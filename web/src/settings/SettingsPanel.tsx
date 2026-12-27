@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { send } from '../api/client.ts'
+import { ApiError, send } from '../api/client.ts'
 import { useAccountChange, useChange, useRefreshSession, useSettings } from '../api/queries.ts'
-import type { Settings, User } from '../api/types.ts'
+import type { Session, Settings, User } from '../api/types.ts'
 import { PasswordField } from '../account/AccountPanels.tsx'
 import { Field, Form, WeekdayPicker } from '../ui/form.tsx'
 import { notify } from '../ui/notices.ts'
@@ -10,19 +10,20 @@ import { Panel } from '../ui/Panel.tsx'
 import type { Navigation } from '../navigation.ts'
 
 interface Props {
-  user: User
-  sendsEmail: boolean
+  session: Session & { user: User }
   navigation: Navigation
 }
 
-export function SettingsPanel({ user, sendsEmail, navigation }: Props) {
+export function SettingsPanel({ session, navigation }: Props) {
   const settings = useSettings().data
+  const { user } = session
+  const Account = user.isGuest ? GuestAccount : user.email ? MemberAccount : NoAccount
 
   return (
     <Panel title="Ayarlar" leave="Kapat" onLeave={navigation.close}>
       {settings && <SettingsForm initial={settings} />}
       <h3>Hesap</h3>
-      {user.isGuest ? <GuestAccount navigation={navigation} /> : <MemberAccount user={user} sendsEmail={sendsEmail} navigation={navigation} />}
+      <Account session={session} navigation={navigation} />
     </Panel>
   )
 }
@@ -86,7 +87,23 @@ function SettingsForm({ initial }: { initial: Settings }) {
 /** Some servers know zones that this browser does not list. */
 const timeZones = (current: string) => [...new Set([current, ...Intl.supportedValuesOf('timeZone')])].toSorted()
 
-function GuestAccount({ navigation }: { navigation: Navigation }) {
+/** Only in an app: the calendar is on this device and nowhere else. */
+function NoAccount({ navigation }: Props) {
+  return (
+    <>
+      <p>
+        Takvimin yalnızca bu cihazda duruyor. Giriş yaparsan diğer cihazlarında da görünür.
+        Buraya eklediklerin hesabına taşınır.
+      </p>
+      <div className="form-actions">
+        <button type="button" className="button is-primary" onClick={() => navigation.open({ name: 'login' })}>Giriş yap</button>
+        <button type="button" className="button" onClick={() => navigation.open({ name: 'register' })}>Üye ol</button>
+      </div>
+    </>
+  )
+}
+
+function GuestAccount({ navigation }: Props) {
   const leave = useAccountChange(() => send('POST', '/account/logout'), { onDone: navigation.close })
 
   return (
@@ -102,8 +119,10 @@ function GuestAccount({ navigation }: { navigation: Navigation }) {
   )
 }
 
-function MemberAccount({ user, sendsEmail, navigation }: Props) {
-  const logout = useAccountChange(() => send('POST', '/account/logout'), { onDone: navigation.close })
+function MemberAccount({ session: { user, sendsEmail, app }, navigation }: Props) {
+  const logout = useAccountChange((force: boolean) => send('POST', '/account/logout', { force }), { onDone: navigation.close })
+  const hasUnsent = app && app.unsent > 0
+  const wouldLose = hasUnsent && logout.error instanceof ApiError && logout.error.code === 'unsent_changes'
   const resend = useMutation({
     mutationFn: () => send('POST', '/account/resend-confirmation'),
     onSuccess: () => notify(`Onay bağlantısını ${user.email} adresine yeniden gönderdik.`),
@@ -112,18 +131,24 @@ function MemberAccount({ user, sendsEmail, navigation }: Props) {
   return (
     <>
       <p>{user.email}</p>
-      {sendsEmail && !user.isEmailConfirmed && (
+      {app?.isSignedOut
+        ? <p>Bu hesabın oturumu kapanmış. Takvimin bu cihazda duruyor, ama yeniden giriş yapana kadar diğer cihazlarınla eşitlenmez.</p>
+        : hasUnsent && <p>{app.unsent} değişiklik henüz hesabına ulaşmadı. İnternet bağlantısı olunca kendiliğinden gönderilir.</p>}
+      {sendsEmail && !user.isEmailConfirmed && !app?.isSignedOut && (
         <p>
           Bu adresi henüz onaylamadın, hatırlatmalar onaydan sonra gelir.{' '}
           <button type="button" className="link" disabled={resend.isPending} onClick={() => resend.mutate()}>Bağlantıyı yeniden gönder</button>
         </p>
       )}
       <div className="form-actions">
-        <button type="button" className="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
-          Çıkış yap
-        </button>
+        {app?.isSignedOut && (
+          <button type="button" className="button is-primary" onClick={() => navigation.open({ name: 'login' })}>Giriş yap</button>
+        )}
+        {wouldLose
+          ? <button type="button" className="button is-danger" disabled={logout.isPending} onClick={() => logout.mutate(true)}>Göndermeden çık</button>
+          : <button type="button" className="button" disabled={logout.isPending} onClick={() => logout.mutate(false)}>Çıkış yap</button>}
       </div>
-      <DeleteAccount navigation={navigation} />
+      {!app?.isSignedOut && <DeleteAccount navigation={navigation} />}
     </>
   )
 }

@@ -1,5 +1,6 @@
 import { messageOf, send } from './api/client.ts'
 import { queryClient } from './api/queryClient.ts'
+import { START } from './device/place.ts'
 import type { View } from './navigation.ts'
 import { notify } from './ui/notices.ts'
 
@@ -10,7 +11,7 @@ import { notify } from './ui/notices.ts'
 export function openAddress(): View | null {
   const { pathname, search } = window.location
   const query = new URLSearchParams(search)
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', START)
 
   const [user, token, date] = [query.get('user'), query.get('token'), query.get('gun')]
 

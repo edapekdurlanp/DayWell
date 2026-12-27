@@ -1,38 +1,16 @@
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  /** The parts of the request that were not accepted. */
-  readonly fields: string[]
+import { isApp } from '../device/place.ts'
+import { ApiError, request, type Method } from './http.ts'
 
-  constructor(status: number, code: string, fields: string[] = []) {
-    super(code)
-    this.status = status
-    this.code = code
-    this.fields = fields
-  }
-}
+export { ApiError } from './http.ts'
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
-
+/** Asks for something. A page of the website asks the server, an app asks the calendar that it keeps on the device. */
 export async function send<T = void>(method: Method, path: string, body?: unknown): Promise<T> {
-  let response: Response
-
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, 'offline')
+  if (isApp) {
+    const { askDevice } = await import('../device/connection.ts')
+    return askDevice<T>(method, path, body)
   }
 
-  if (!response.ok) {
-    const problem = (await response.json().catch(() => null)) as { code?: string; errors?: object } | null
-    throw new ApiError(response.status, problem?.code ?? 'unexpected', Object.keys(problem?.errors ?? {}))
-  }
-
-  return (response.status === 204 ? undefined : await response.json()) as T
+  return request<T>(method, path, { body })
 }
 
 const MESSAGES: Record<string, string> = {
@@ -51,6 +29,9 @@ const MESSAGES: Record<string, string> = {
   block_not_started: 'Bu saat henüz gelmedi.',
   proposal_outdated: 'Takvim bu arada değişti. Güncel öneriye bak.',
   invalid_request: 'Girdiğin bilgilerden biri geçerli değil.',
+  unsent_changes: 'Bazı değişikliklerin henüz hesabına ulaşmadı. İnternete bağlanıp yeniden dene.',
+  other_account: 'Bu cihazda önceki hesabın gönderilmemiş değişiklikleri var. O hesaba giriş yap ya da Ayarlar’dan çıkış yap.',
+  engine_failed: 'Takvim bu cihazda başlatılamadı. Cihazının yazılımını güncelleyip yeniden dene.',
 }
 
 /** What to say about fields that the browser does not check itself. */

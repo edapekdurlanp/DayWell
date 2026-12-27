@@ -3,8 +3,10 @@ namespace DayWell.Api.Common;
 /// <summary>Serves the built web app from the same address as the API.</summary>
 public static class WebApp
 {
+    /// <summary>The page /app/ runs the calendar as WebAssembly, which needs 'wasm-unsafe-eval'. It allows no JavaScript from texts.</summary>
     private const string PagePolicy =
-        "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; "
+        + "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     /// <summary>The API documentation page starts itself with an inline script.</summary>
     private const string DocsPolicy =

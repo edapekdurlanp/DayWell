@@ -9,6 +9,7 @@ TestResults/
 node_modules/
 dist/
 *.local
+/web/engine/
 
 # The web build is copied here when the container is built
 src/DayWell.Api/wwwroot/

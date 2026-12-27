@@ -20,7 +20,7 @@ public static class ApiDocument
                 return Task.CompletedTask;
             });
 
-            // The generator cannot see what the converters in LocalTimeJson do.
+            // The generator cannot see what the converters in JsonFormats do.
             options.AddSchemaTransformer((schema, context, _) =>
             {
                 var type = context.JsonTypeInfo.Type;

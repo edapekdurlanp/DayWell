@@ -79,11 +79,11 @@ public sealed partial class UserCalendar
         var events = other.Events.DistinctBy(data => data.Id).Where(data => FindEvent(data.Id) is null).ToList();
         var tasks = other.Tasks.DistinctBy(data => data.Id).Where(data => FindTask(data.Id) is null).ToList();
 
-        if (Events.Count + events.Count > Limits.EventsPerUser
-            || OpenTasks.Count + tasks.Count(data => data.CompletedAt is null) > Limits.OpenTasksPerUser)
+        // Both calendars may be full. Going over the limit once is better than losing one of them.
+        if (Events.Count + events.Count > 2 * Limits.EventsPerUser
+            || OpenTasks.Count + tasks.Count(data => data.CompletedAt is null) > 2 * Limits.OpenTasksPerUser)
         {
-            return Problem.LimitReached(
-                $"A calendar holds at most {Limits.EventsPerUser} events and {Limits.OpenTasksPerUser} open tasks.");
+            return Problem.LimitReached("There is not enough room for a second calendar.");
         }
 
         if (Events.Count == 0 && Tasks.Count == 0)

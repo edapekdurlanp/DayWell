@@ -52,13 +52,18 @@ export function PanelContent({ view, session, now, navigation }: Props) {
     case 'tasks':
       return <TaskList {...shared} />
     case 'settings':
-      return <SettingsPanel {...shared} user={user} />
+      return <SettingsPanel navigation={navigation} session={{ ...session, user }} />
   }
 }
 
 function hintFor(user: User) {
   if (user.isGuest) {
     return 'Hatırlatmalar e-postayla gelir, bunun için üye olman gerekir.'
+  }
+
+  // Only in an app, which can be used without an account.
+  if (!user.email) {
+    return 'Hatırlatmalar e-postayla gelir, bunun için Ayarlar’dan giriş yapman gerekir.'
   }
 
   return user.isEmailConfirmed ? `${user.email} adresine gelir.` : 'E-posta adresini onayladıktan sonra gelmeye başlar.'
