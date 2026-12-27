@@ -1,0 +1,41 @@
+# Everything:            docker compose up --build     -> http://localhost:8080
+# Only what the code needs while developing:  docker compose up db mail
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__Database: Host=db;Database=daywell;Username=daywell;Password=daywell
+      PublicUrl: http://localhost:8080
+      Email__Provider: Smtp
+      Email__FromAddress: daywell@example.com
+      Email__SmtpHost: mail
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    # 5433, so it does not get in the way of a PostgreSQL that is already installed.
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: daywell
+      POSTGRES_PASSWORD: daywell
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "daywell"]
+      interval: 2s
+      retries: 30
+
+  # Catches every mail. Read them at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+volumes:
+  db:
