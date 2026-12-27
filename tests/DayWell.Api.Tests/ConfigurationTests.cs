@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using DayWell.Api.Data;
 using DayWell.Api.Email;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -39,6 +40,21 @@ public sealed class ConfigurationTests
     [InlineData(EmailProvider.Brevo, "daywell@example.com", "", false)]
     public void Incomplete_mail_settings_are_noticed(EmailProvider provider, string from, string key, bool isComplete) =>
         Assert.Equal(isComplete, new EmailOptions { Provider = provider, FromAddress = from, BrevoApiKey = key }.IsComplete);
+
+    [Theory]
+    [InlineData("https://takvim.example.com/", "https://daywell.onrender.com", "https://takvim.example.com/?gun=2027-01-04")]
+    [InlineData(null, "https://daywell.onrender.com", "https://daywell.onrender.com/?gun=2027-01-04")]
+    [InlineData(null, null, "http://localhost:8080/?gun=2027-01-04")]
+    public void Links_in_mails_lead_to_the_address_of_the_site(string? publicUrl, string? givenByRender, string link)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["PublicUrl"] = publicUrl, ["RENDER_EXTERNAL_URL"] = givenByRender })
+            .Build();
+
+        var mail = new MailTexts(configuration).Reminder("ada@example.com", "Ders", new(2027, 1, 4, 9, 0, 0), new(2027, 1, 4, 12, 0, 0));
+
+        Assert.EndsWith(link, mail.Text.TrimEnd());
+    }
 
     [Fact]
     public async Task Brevo_gets_the_mail_in_its_own_format()

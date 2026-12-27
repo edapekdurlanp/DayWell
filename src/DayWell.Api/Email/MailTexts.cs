@@ -11,7 +11,9 @@ public sealed class MailTexts(IConfiguration configuration)
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     // Never built from the request's Host header: a forged one would send reset links to another site.
-    private readonly string _site = (configuration["PublicUrl"] ?? "http://localhost:8080").TrimEnd('/');
+    // The second name is the one under which Render tells a service its own address.
+    private readonly string _site =
+        (configuration["PublicUrl"] ?? configuration["RENDER_EXTERNAL_URL"] ?? "http://localhost:8080").TrimEnd('/');
 
     public Mail ConfirmEmail(AppUser user, string token) => Create(
         user.Email!,

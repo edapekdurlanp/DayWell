@@ -47,7 +47,12 @@ public static class WebApp
 
         app.MapStaticAssets();
 
+        // The page names the files that belong to it, so after an update an old copy would ask for files that are gone.
+        var page = new StaticFileOptions { OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache" };
+
         // Addresses such as /sifre-yenile belong to the web app. Unknown API addresses must stay a 404.
-        app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/))}", "index.html");
+        // The start page needs a line of its own, because the regular expression never matches an empty path.
+        app.MapFallbackToFile("/", "index.html", page);
+        app.MapFallbackToFile("{*path:nonfile:regex(^(?!api(/|$)))}", "index.html", page);
     }
 }

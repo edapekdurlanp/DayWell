@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 
 namespace DayWell.Api.Common;
 
@@ -40,4 +41,14 @@ public static class ApiDocument
                 return Task.CompletedTask;
             });
         });
+
+    public static void MapApiDocument(this IEndpointRouteBuilder app)
+    {
+        app.MapOpenApi();
+
+        // Only the documentation: no toolbar, no chat, no offers, and nothing is reported to anybody.
+        app.MapScalarApiReference("/docs", options => options
+            .WithTitle("DayWell API")
+            .HideDeveloperTools().HideClientButton().DisableAgent().DisableMcp().DisableTelemetry());
+    }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DayWell.Api.Data;
 
@@ -10,7 +11,9 @@ public static class DatabaseRegistration
             ?? throw new InvalidOperationException("Set ConnectionStrings:Database to a PostgreSQL connection string.");
 
         builder.Services.AddDbContext<AppDbContext>(options => options
-            .UseNpgsql(ConnectionString.Normalize(connection))
+            .UseNpgsql(ConnectionString.Normalize(connection), npgsql => npgsql.ConfigureDataSource(source =>
+                // Nobody signs in to the database with Kerberos, and the small container image does not have it.
+                source.ConnectionStringBuilder.GssEncryptionMode = GssEncryptionMode.Disable))
             .UseSnakeCaseNamingConvention());
     }
 
@@ -18,6 +21,12 @@ public static class DatabaseRegistration
     public static async Task MigrateDatabaseAsync(this WebApplication app)
     {
         await using var scope = app.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+
+        // Asking first is much cheaper than MigrateAsync, which compares the whole model even if there is nothing to do.
+        if ((await database.GetPendingMigrationsAsync()).Any())
+        {
+            await database.MigrateAsync();
+        }
     }
 }

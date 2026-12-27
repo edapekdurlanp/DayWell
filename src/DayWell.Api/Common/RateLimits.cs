@@ -15,6 +15,9 @@ public static class RateLimits
         var credentialsPerMinute = limits.GetValue("CredentialsPerMinute", 10);
         var demosPerHour = limits.GetValue("DemosPerHour", 30);
 
+        // Behind a proxy the visitor's address comes from a header. Which one can be trusted depends on the proxy.
+        builder.Services.Configure<ForwardedHeadersOptions>(builder.Configuration.GetSection("ForwardedHeaders"));
+
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

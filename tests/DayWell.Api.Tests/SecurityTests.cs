@@ -1,6 +1,7 @@
 using System.Net;
 using DayWell.Api.Tests.Support;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -87,7 +88,48 @@ public sealed class RateLimitTests(StrictApp app) : IClassFixture<StrictApp>
     }
 }
 
-public sealed class StrictApp(PostgresServer postgres) : DayWellApp(postgres)
+public sealed class ProxyTests(ProxiedApp app) : IClassFixture<ProxiedApp>
+{
+    [Fact]
+    public async Task Every_visitor_behind_the_proxy_has_a_limit_of_their_own()
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(visitor: "203.0.113.1"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await LoginAsync(visitor: "203.0.113.1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await LoginAsync(visitor: "203.0.113.1", claimed: "198.51.100.7"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(visitor: "203.0.113.2"));
+    }
+
+    /// <param name="claimed">An address that the visitor made up.</param>
+    private async Task<HttpStatusCode> LoginAsync(string visitor, string claimed = "")
+    {
+        // Cloudflare writes the first header itself. The second one only gets longer on its way:
+        // it starts with what the visitor sent and ends with an address of Cloudflare.
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("CF-Connecting-IP", visitor);
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", [claimed, visitor, "172.71.0.1"]);
+
+        var answer = await new TestUser(client, "").FailAsync(
+            HttpMethod.Post, "/api/account/login", new { email = "kimse@example.com", password = "yanlis parola" });
+        return answer.Status;
+    }
+}
+
+public class StrictApp(PostgresServer postgres) : DayWellApp(postgres)
 {
     protected override int CredentialsPerMinute => 3;
+}
+
+/// <summary>Configured as in render.yaml.</summary>
+public sealed class ProxiedApp(PostgresServer postgres) : StrictApp(postgres)
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("ForwardedHeaders_Enabled", "true");
+        builder.UseSetting("ForwardedHeaders:ForwardedForHeaderName", "CF-Connecting-IP");
+    }
 }
