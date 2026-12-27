@@ -1,0 +1,178 @@
+.bar {
+  position: fixed;
+  top: 18px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.bar strong {
+  margin-right: 12px;
+  font-size: 23px;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.bar nav {
+  display: flex;
+  gap: 9px;
+}
+
+.button.is-white {
+  background: #fff;
+}
+
+.button.is-white:hover {
+  background: #e9f3f7;
+}
+
+.bottom-line {
+  position: fixed;
+  right: var(--panel-width);
+  bottom: 22px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 0 16px;
+  text-align: center;
+  pointer-events: none;
+  transition: right 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.bottom-line p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.bottom-line div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  pointer-events: auto;
+}
+
+.notice {
+  position: fixed;
+  z-index: 2;
+  top: 78px;
+  left: 24px;
+  max-width: min(420px, calc(100vw - 48px));
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.notice:empty {
+  padding: 0;
+}
+
+.notice.is-visible {
+  opacity: 1;
+}
+
+/* An upright phone: the menu is where the thumb is. */
+@media (max-width: 700px) and (min-height: 501px) {
+  .bar {
+    top: 14px;
+    right: 16px;
+    left: 16px;
+    justify-content: space-between;
+  }
+
+  .bar nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    gap: 6px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    background: var(--paper);
+  }
+
+  .bar nav .button {
+    flex: 1 1 auto;
+    padding: 14px 6px;
+  }
+
+  .bar nav ~ .today {
+    margin-left: auto;
+  }
+
+  .bar .button.is-white:not(.today) {
+    background: #17181c0f;
+  }
+
+  .bottom-line {
+    bottom: 76px;
+  }
+
+  .bar:not(:has(nav)) ~ .bottom-line {
+    bottom: 18px;
+  }
+
+  .bottom-line p {
+    font-size: 15.5px;
+  }
+
+  .notice {
+    top: auto;
+    right: 16px;
+    bottom: 84px;
+    left: 16px;
+    max-width: none;
+  }
+}
+
+/* A phone on its side: the calendar needs all the height, so everything else stands beside it. */
+@media (max-height: 500px) {
+  .bar,
+  .bar nav {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bar {
+    top: 12px;
+    left: 14px;
+  }
+
+  .bar .button {
+    padding: 11px 13px;
+  }
+
+  .bottom-line {
+    right: 12px;
+    bottom: 12px;
+    left: auto;
+    width: 172px;
+    padding: 0;
+  }
+
+  .bottom-line p {
+    font-size: 14.5px;
+  }
+
+  .notice {
+    top: auto;
+    bottom: 12px;
+    left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .bottom-line {
+    transition: none;
+  }
+}

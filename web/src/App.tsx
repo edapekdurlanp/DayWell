@@ -1,0 +1,142 @@
+import { Component, lazy, Suspense, useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCalendar, useSession } from './api/queries.ts'
+import { BottomLine } from './BottomLine.tsx'
+import { browserTimeZone, firstDay, monthOf, type IsoDate } from './calendar/dates.ts'
+import { MonthGrid } from './calendar/MonthGrid.tsx'
+import { monthPage } from './calendar/monthPage.ts'
+import { suggestedStart } from './events/eventDraft.ts'
+import { useNavigation, type View } from './navigation.ts'
+import { PanelContent } from './PanelContent.tsx'
+import { useNotice } from './ui/notices.ts'
+import { useMedia } from './ui/useMedia.ts'
+import { useNow } from './ui/useNow.ts'
+import './app.css'
+
+// three.js is large, so the page appears first and the calendar follows.
+const Calendar3D = lazy(() => import('./calendar3d/Calendar3D.tsx'))
+
+const PANEL_WIDTH = 420
+const PRINTED = [-1, 0, 1, 2]
+
+export function App({ initialView }: { initialView: View | null }) {
+  const session = useSession().data
+  const user = session?.user ?? null
+  const now = useNow(user?.timeZone ?? browserTimeZone())
+  const thisMonth = monthOf(now.date)
+
+  const [month, setMonth] = useState(initialView?.name === 'day' ? monthOf(initialView.date) : thisMonth)
+  const [focusedDay, setFocusedDay] = useState<IsoDate | null>(null)
+  const [has3D, setHas3D] = useState(true)
+  const { view, isOpen, day, navigation } = useNavigation(initialView, (date) => setMonth(monthOf(date)))
+
+  const calendar = useCalendar(month, user !== null)
+  const data = user ? calendar.data : undefined
+  const pages = useMemo(() => PRINTED.map((offset) => monthPage(month + offset, data)), [month, data])
+
+  // On a phone the panel covers the whole calendar, so nothing has to make room.
+  const isPhone = useMedia('(max-width: 700px), (max-height: 500px)')
+  const panelWidth = isOpen && !isPhone ? PANEL_WIDTH : 0
+
+  const turn = (by: number) => setMonth((current) => current + by)
+  const openDay = (date: IsoDate) => navigation.show({ name: 'day', date })
+  useKeys({ onBack: isOpen ? navigation.back : null, onTurn: turn })
+
+  function addEvent() {
+    const date = day ?? (month === thisMonth ? now.date : firstDay(month))
+    navigation.open({ name: 'newEvent', date, start: suggestedStart(date, now) })
+  }
+
+  return (
+    <div className="app" style={{ '--panel-width': `${panelWidth}px` } as CSSProperties}>
+      {has3D && (
+        <Attempt onFail={() => setHas3D(false)}>
+          <Suspense>
+            <Calendar3D
+              month={month}
+              pages={pages}
+              today={now.date}
+              selected={day}
+              focused={focusedDay}
+              panelWidth={panelWidth}
+              onOpenDay={openDay}
+              onTurn={turn}
+              onUnavailable={() => setHas3D(false)}
+            />
+          </Suspense>
+        </Attempt>
+      )}
+
+      <header className="bar">
+        <strong>DayWell</strong>
+        {user && (
+          <nav aria-label="Menü">
+            <button type="button" className="button is-primary" onClick={addEvent}>Etkinlik ekle</button>
+            <button type="button" className="button is-mint" onClick={() => navigation.open({ name: 'newTask' })}>İş ekle</button>
+            <button type="button" className="button is-white" onClick={() => navigation.show({ name: 'tasks' })}>İşler</button>
+            <button type="button" className="button is-white" onClick={() => navigation.show({ name: 'settings' })}>Ayarlar</button>
+          </nav>
+        )}
+        {month !== thisMonth && <button type="button" className="button is-white today" onClick={() => setMonth(thisMonth)}>Bugüne dön</button>}
+      </header>
+
+      <MonthGrid
+        page={pages[1] ?? monthPage(month)}
+        today={now.date}
+        selected={day}
+        isHidden={has3D}
+        onFocusDay={setFocusedDay}
+        onOpenDay={openDay}
+        onTurn={turn}
+      />
+
+      <BottomLine month={month} today={now.date} view={isOpen ? view : undefined} navigation={navigation} />
+
+      <aside className={isOpen ? 'panel is-open' : 'panel'} aria-label="Ayrıntılar" inert={!isOpen}>
+        {view && session && <PanelContent key={JSON.stringify(view)} view={view} session={session} now={now} navigation={navigation} />}
+      </aside>
+
+      <Notice />
+    </div>
+  )
+}
+
+function Notice() {
+  const text = useNotice()
+  return <output className={text ? 'notice is-visible' : 'notice'}>{text}</output>
+}
+
+/** Arrow keys turn the pages and Escape leaves what is open, unless the key belongs to a control. */
+function useKeys({ onBack, onTurn }: { onBack: (() => void) | null; onTurn(by: number): void }) {
+  const press = useEffectEvent((event: KeyboardEvent) => {
+    const isInControl = event.target instanceof Element && event.target.closest('input, select, .panel, .month-grid') !== null
+
+    if (event.key === 'Escape') {
+      onBack?.()
+    } else if (!isInControl && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      onTurn(event.key === 'ArrowLeft' ? -1 : 1)
+    }
+  })
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => press(event)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+}
+
+/** If the 3D calendar cannot be loaded or drawn, the app goes on without it. */
+class Attempt extends Component<{ onFail(): void; children: ReactNode }, { hasFailed: boolean }> {
+  override state = { hasFailed: false }
+
+  static getDerivedStateFromError() {
+    return { hasFailed: true }
+  }
+
+  override componentDidCatch() {
+    this.props.onFail()
+  }
+
+  override render() {
+    return this.state.hasFailed ? null : this.props.children
+  }
+}
