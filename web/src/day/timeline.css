@@ -10,6 +10,11 @@
   scrollbar-color: #17181c40 transparent;
 }
 
+.timeline:focus-visible {
+  border-radius: 9px;
+  outline: 3px solid var(--ink);
+}
+
 .hours {
   --gutter: 54px;
 

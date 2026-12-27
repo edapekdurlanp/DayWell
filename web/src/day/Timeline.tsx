@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Settings } from '../api/types.ts'
 import { clock, duration, localTime, minutesInto, minutesOf, weekday, type IsoDate, type Now } from '../calendar/dates.ts'
 import { visibleHours, type DayItem } from './dayPlan.ts'
@@ -95,10 +95,24 @@ export function Timeline({ date, now, settings, items, onOpen, onMove, onPickHou
     setDragged(null)
   }
 
+  /** Above the first block and below the last one, the arrows of a remote control leave the hours at once. */
+  function skipEmptyHours({ key, currentTarget: block }: KeyboardEvent) {
+    const view = hours.current?.parentElement
+    const blocks = [...(hours.current?.querySelectorAll('.item:enabled') ?? [])]
+
+    if (key === 'ArrowUp' && block === blocks[0]) {
+      view?.scrollTo({ top: 0 })
+    } else if (key === 'ArrowDown' && block === blocks.at(-1)) {
+      view?.scrollTo({ top: view.scrollHeight })
+    }
+  }
+
   const hasBreak = settings.breakStart && settings.breakEnd && settings.planDays.includes(weekday(date) + 1)
 
   return (
-    <div className="timeline">
+    // What scrolls has to take the focus itself, or a remote control does not get to anything inside.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <section className="timeline" aria-label="Günün saatleri" tabIndex={0}>
       <div className="hours" ref={hours} style={{ '--hours': (to - from) / 60 } as CSSProperties}>
         {Array.from({ length: (to - from) / 60 }, (_, i) => from + i * 60).map((hour) => (
           // For the mouse only. The button below the day does the same.
@@ -138,6 +152,7 @@ export function Timeline({ date, now, settings, items, onOpen, onMove, onPickHou
               onPointerMove={(event) => drag(event, item)}
               onPointerUp={() => drop(item)}
               onPointerCancel={cancel}
+              onKeyDown={skipEmptyHours}
               onClick={() => !wasDragged.current && onOpen(item)}
             >
               <span>{item.title}</span>
@@ -148,7 +163,7 @@ export function Timeline({ date, now, settings, items, onOpen, onMove, onPickHou
 
         {minutesNow > from && minutesNow < to && <div className="now" data-key={NOW} style={{ top: share(minutesNow) }} />}
       </div>
-    </div>
+    </section>
   )
 }
 

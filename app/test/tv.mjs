@@ -28,18 +28,31 @@ const see = (name) => until(`"${name}"`, () => look().find((thing) => thing.name
 async function choose(name) {
   await until(`the way to "${name}"`, () => {
     const things = look()
-    const goal = things.find((thing) => thing.name === name)
-    const here = things.find((thing) => thing.isFocused) ?? { x: 0, y: 0 }
+    const goal = things.find((thing) => thing.name.startsWith(name))
+    const here = things.find((thing) => thing.isFocused) ?? { name: '', x: 0, y: 0 }
+    const isThere = here.name.startsWith(name)
 
-    if (goal && here.name !== name) {
-      const isOnLine = Math.abs(goal.y - here.y) < SAME_LINE
-      press(isOnLine ? (goal.x > here.x ? 'DPAD_RIGHT' : 'DPAD_LEFT') : goal.y > here.y ? 'DPAD_DOWN' : 'DPAD_UP')
+    if (goal && !isThere) {
+      press(direction(here, goal))
     }
 
-    return here.name === name
+    return isThere
   })
 
   press('DPAD_CENTER')
+}
+
+function direction(here, goal) {
+  // The arrows stop at the hours of a day as a whole first. From there, down leads to what is inside.
+  if (here.name === 'Günün saatleri') {
+    return 'DPAD_DOWN'
+  }
+
+  if (Math.abs(goal.y - here.y) < SAME_LINE) {
+    return goal.x > here.x ? 'DPAD_RIGHT' : 'DPAD_LEFT'
+  }
+
+  return goal.y > here.y ? 'DPAD_DOWN' : 'DPAD_UP'
 }
 
 export const withRemoteControl = () => ({
@@ -54,6 +67,11 @@ export const withRemoteControl = () => ({
     // Here the middle button chooses. If it sent the form, there would be no button left for that.
     await choose('Yüksek')
     await choose('Ekle ve yerleştir')
+
+    // It opens from its place in the day, and the back button leads there again.
+    await choose(`${title}, `)
+    await see('İş bitti')
+    press('BACK')
     await see(`${title}, `)
   },
 

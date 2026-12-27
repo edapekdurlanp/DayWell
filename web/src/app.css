@@ -29,6 +29,19 @@
   outline-color: var(--on-background);
 }
 
+/* In a window that is not wide enough for all of them, an open panel would cover the last buttons, but not quite. */
+@media (max-width: 1190px) {
+  .app:has(.panel.is-open) .bar nav ~ .today {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 1080px) {
+  .app:has(.panel.is-open) .bar nav ~ .appearance {
+    visibility: hidden;
+  }
+}
+
 .button.is-white {
   background: #fff;
 }
