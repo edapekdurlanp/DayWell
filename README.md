@@ -1,0 +1,108 @@
+# DayWell
+
+Gününü planlayan bir web takvimi. Derslerini ve toplantılarını girersin, yapman gereken işlerin süresini ve son gününü yazarsın, DayWell de bu işleri boş saatlerine yerleştirir. Araya yeni bir şey girerse önce yeni planı gösterir, sen onaylamadan hiçbir işi taşımaz.
+
+![Masa takviminin yaprağı döner, deneme takvimi açılır, saat 14:00 için bir toplantı eklenir ve DayWell'in önerdiği yeni plan onaylanır](docs/images/daywell.webp)
+
+## Dene
+
+Docker kuruluysa tek komut yeter:
+
+```sh
+docker compose up --build
+```
+
+| Adres | Ne var |
+| --- | --- |
+| <http://localhost:8080> | Uygulama. "Üye olmadan dene" düğmesi örnek kayıtlarla dolu bir takvim açar. |
+| <http://localhost:8080/docs> | API belgesi |
+| <http://localhost:8025> | Uygulamanın gönderdiği e-postalar. Yerelde hiçbiri dışarı çıkmaz. |
+
+## Neler yapıyor
+
+- **Planlama.** Her iş, son günü bitmeden önceki en erken boş saate yerleşir, gerekirse parçalara bölünür. Sığmayan iş sessizce atlanmaz, ne kadarına yer kalmadığı yazılır.
+- **Önce sormak.** Yerleşmiş bir işin taşınması gerekiyorsa DayWell eski ve yeni saatini gösterir. Öneriyi uygulayabilir, sonra geri alabilir ya da "Böyle kalsın" diyebilirsin.
+- **Tekrarlayan etkinlikler.** Günlük, haftalık, aylık ve yıllık. Tek bir gün, diğerlerine dokunmadan değiştirilebilir ya da silinebilir.
+- **E-posta hatırlatmaları.** Etkinlikten 5 dakika ile 7 gün öncesi arasında.
+- **Hesap.** Üyelik, e-posta onayı, şifre yenileme ve hesabı silme. Üye olmadan açılan deneme takvimi bir gün sonra silinir.
+- **Masa takvimi.** Yaprağı köşesinden çevrilen üç boyutlu bir takvim. Üç boyutlu çizim yapamayan tarayıcıda yerini düz bir takvim alır. Klavyeyle ve telefonda da kullanılır.
+
+## Kodda nereye bakmalı
+
+Projenin asıl konusu arka taraf. Aşağıdakiler en çok düşünülen yerler:
+
+| Konu | Nasıl çözüldü | Kod |
+| --- | --- | --- |
+| Planlama kuralları | Veritabanını, saati ve ağı bilmeyen saf bir fonksiyon. Aynı girdi hep aynı planı verir. Kurallar, rastgele üretilen binlerce takvimle de sınanır. | [Planner](src/DayWell.Planning/Planner.cs), [Draft](src/DayWell.Planning/Draft.cs), [testi](tests/DayWell.Planning.Tests/PlannerInvariantTests.cs) |
+| Aynı anda gelen istekler | Her değişiklik önce kullanıcının takvim satırını `SELECT ... FOR UPDATE` ile kilitler. Aynı kişinin istekleri sıraya girer, farklı kişiler birbirini beklemez. | [CalendarWriter](src/DayWell.Api/Calendars/CalendarWriter.cs) |
+| Eskiyen öneri | Takvim değişince öneri yeniden hesaplanır. Eskisini onaylamaya çalışan istek `409 Conflict` alır, kimse görmediği bir planı onaylamış olmaz. | [PlanService](src/DayWell.Api/Plans/PlanService.cs), [testi](tests/DayWell.Api.Tests/ProposalTests.cs) |
+| Tekrarlar | Veritabanında günler değil, kural durur. Günler yalnızca sorulan tarih aralığı için hesaplanır. | [Recurrence](src/DayWell.Planning/Recurrence.cs), [CalendarEvent](src/DayWell.Api/Events/CalendarEvent.cs) |
+| Saat dilimleri | Etkinlikler kullanıcının duvar saatiyle saklanır. Yaz saati değişse de 09:00 dersi 09:00'da kalır. | [TimeZones](src/DayWell.Api/Common/TimeZones.cs), [LocalTimeJson](src/DayWell.Api/Common/LocalTimeJson.cs) |
+| Hatırlatmalar | İşçi sıradaki hatırlatmaya kadar uyur, veritabanını sürekli yoklamaz. `SKIP LOCKED` sayesinde iki sunucu aynı e-postayı göndermez. Gönderim başarısız olursa artan aralıklarla yeniden dener. | [ReminderSender](src/DayWell.Api/Reminders/ReminderSender.cs), [ReminderWorker](src/DayWell.Api/Reminders/ReminderWorker.cs) |
+| Güvenlik | Oturum, sayfadaki kodun okuyamadığı ve başka sitelerin kullanamadığı bir çerezde durur. Giriş denemeleri sınırlıdır. | [AccountEndpoints](src/DayWell.Api/Accounts/AccountEndpoints.cs), [WebApp](src/DayWell.Api/Common/WebApp.cs), [testi](tests/DayWell.Api.Tests/SecurityTests.cs) |
+| Testler | API testleri uygulamanın tamamını gerçek bir PostgreSQL ile çalıştırır ve HTTP üzerinden konuşur. | [DayWellApp](tests/DayWell.Api.Tests/Support/DayWellApp.cs), [ReminderTests](tests/DayWell.Api.Tests/ReminderTests.cs) |
+
+Kuralların tamamı, veri modeli ve kararların gerekçeleri [tasarım belgesinde](docs/tasarim.md).
+
+## Mimari
+
+```mermaid
+flowchart LR
+    B["Tarayıcı<br>React, three.js"] -->|"/api"| A["ASP.NET Core<br>API ve web sayfası"]
+    A --> P["DayWell.Planning<br>planlama kuralları"]
+    A --> D[("PostgreSQL")]
+    W["Hatırlatma işçisi"] --> D
+    W --> M["E-posta"]
+```
+
+| Klasör | İçinde ne var |
+| --- | --- |
+| [src/DayWell.Planning](src/DayWell.Planning) | Planlayıcı ve tekrar kuralları |
+| [src/DayWell.Api](src/DayWell.Api) | API, veritabanı, hatırlatmalar ve e-posta (C#, ASP.NET Core 10, EF Core) |
+| [web](web) | Arayüz ve üç boyutlu takvim (TypeScript, React, three.js) |
+| [tests](tests) | Planlayıcı ve API testleri |
+
+## Geliştirme
+
+.NET 10 SDK, Node.js 24 ve Docker gerekir. Üç ayrı terminalde:
+
+```sh
+docker compose up db mail             # veritabanı ve e-posta yakalayıcı
+dotnet run --project src/DayWell.Api  # API, http://localhost:5114
+cd web && npm install && npm run dev  # arayüz, http://localhost:5173
+```
+
+Testler:
+
+```sh
+dotnet test                           # Docker açık olmalı
+cd web && npm test
+```
+
+Aynı testler GitHub'da her değişiklikte yeniden çalışır. Orada ayrıca bütün uygulama Docker ile kurulup denenir.
+
+## Yayına alma
+
+Uygulama tek bir Docker imajıdır, her yerde çalışır. Ücretsiz bir kurulum için Render (sunucu) ve Neon (veritabanı) yeter, [render.yaml](render.yaml) buna göre hazır:
+
+1. [Neon](https://neon.com)'da bir proje aç ve `postgresql://` ile başlayan adresini kopyala. "Connection pooling" kapalı olsun.
+2. [Render](https://render.com)'da **New > Blueprint** ile bu depoyu seç ve sorduğu değerleri gir:
+
+   | Değer | Ne yazılır |
+   | --- | --- |
+   | `ConnectionStrings__Database` | Neon'dan kopyalanan adres |
+   | `Email__Provider` | `Brevo`, e-posta gönderilmeyecekse `Log` |
+   | `Email__BrevoApiKey` | [Brevo](https://www.brevo.com) hesabının API anahtarı. `Log` seçildiyse kullanılmaz. |
+   | `Email__FromAddress` | Brevo'da onaylanmış gönderen adresi. `Log` seçildiyse kullanılmaz. |
+
+Bundan sonra `main` dalındaki her değişiklik, testleri geçerse kendiliğinden yayına girer.
+
+Ücretsiz sunucu 15 dakika boyunca kimse girmezse uyur. Sonraki ilk açılış yaklaşık bir dakika sürer, sunucu uyurken zamanı gelen hatırlatmalar da gecikir.
+
+## In English
+
+DayWell is a web calendar that plans your day. You enter fixed events and tasks with a duration and a deadline, and it places the tasks into your free time. When something new gets in the way, it shows what would move and waits for your approval. The backend is C# (ASP.NET Core 10, EF Core, PostgreSQL), the frontend is React with a 3D desk calendar drawn in three.js. Code and comments are in English, the interface is in Turkish. Run `docker compose up --build`, open <http://localhost:8080> and click "Üye olmadan dene" to try it without an account.
+
+## Haklar
+
+© 2026 Eda Pekdurlan. Tüm hakları saklıdır. Kod okunması için burada; izinsiz kopyalanamaz, değiştirilemez, yayınlanamaz ve ticari olarak kullanılamaz. Ayrıntısı [LICENSE](LICENSE) dosyasında.

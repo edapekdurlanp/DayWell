@@ -21,12 +21,13 @@ Proje backend ağırlıklı: işin zor kısmı planlama kuralları, tekrarlayan 
 
 1. **Planlama saatleri.** İşler yalnızca kullanıcının seçtiği gün ve saatlere konur. Varsayılan: her gün 09:00-22:00, 12:00-13:00 arası boş.
 2. **Sıra.** Son günü en yakın olan iş önce yerleşir. Eşitlikte önceliği yüksek olan, sonra önce eklenen kazanır.
-3. **Yer.** Her iş, son gününden önceki en erken boş saate konur. Bloklar çeyrek saatlere oturur.
-4. **Bölme.** Araya etkinlik girerse iş parçalara bölünür, hiçbir parça 30 dakikadan kısa olmaz.
+3. **Yer.** Her iş, son günü bitmeden önceki en erken boş saate konur. Bloklar çeyrek saatlerde başlar.
+4. **Bölme.** Araya etkinlik girerse iş parçalara bölünür. Planlayıcı 30 dakikadan kısa parça oluşturmaz, tamamı 15 dakika olan bir iş dışında.
 5. **Az oynatma.** Yeni bir şey geldiğinde yerinde kalabilen bloklar yerinde kalır. Yalnızca çakışan dakikalar taşınır, önce aynı güne, olmazsa en erken boş saate. Bir iş yine de son gününe sığmıyorsa daha az acil işler ona yer verir, en az acil olandan başlayarak.
 6. **Sabitleme.** Kullanıcının elle taşıdığı blok sabitlenir, planlayıcı ona dokunmaz.
 7. **Sığmayan iş.** Sessizce atlanmaz, kaç dakikasına yer bulunamadığı gösterilir.
 8. **Geçmiş.** Saati geçen blok yapılmış sayılır. Kullanıcı "Yapamadım" derse o süre yeniden planlanır.
+9. **Biten iş.** "Bitti" denen işin kalan saatleri boşalır, o ana kadar harcanan süre takvimde kalır.
 
 Planlayıcı `DayWell.Planning` projesinde saf bir fonksiyondur: veritabanını, saati ve ağı bilmez. Şimdiki zamanı da girdi olarak alır, bu yüzden aynı girdi hep aynı planı verir ve kolay test edilir.
 
@@ -37,15 +38,17 @@ Bir değişiklik kaydedilince iki adım çalışır:
 1. **Doldur.** Hiçbir bloğu oynatmadan yerleşebilen işler hemen yerleşir.
 2. **Yeniden düzenle.** Yerleşik bir bloğun taşınması gerekiyorsa sonuç uygulanmaz, `plan_proposals` tablosuna öneri olarak yazılır.
 
-Kullanıcı öneriyi uygular ya da "Böyle kalsın" der. Uygulanan öneri, takvim değişmediği sürece geri alınabilir.
+Kullanıcı öneriyi uygular ya da "Böyle kalsın" der. Uygulanan öneri, takvim değişmediği sürece geri alınabilir. "Böyle kalsın" denen öneri de saklanır: kullanıcı fikrini değiştirebilir, aynı taşımalar ona ikinci kez sorulmaz.
 
-**Öneri ekrandayken takvim değişirse ne olur?** Her değişiklik eski öneriyi siler ve yenisini hesaplar. Eski öneriyi onaylamaya çalışan istek `409 Conflict` alır ve arayüz yeni öneriyi gösterir. Kullanıcı görmediği bir planı onaylamış olmaz.
+**Öneri ekrandayken takvim değişirse ne olur?** Her değişiklikte öneri yeniden hesaplanır. Taşımalar aynıysa öneri geçerli kalır, farklıysa eskisi silinir. Silinmiş öneriyi onaylamaya çalışan istek `409 Conflict` alır ve arayüz yeni öneriyi gösterir. Kullanıcı görmediği bir planı onaylamış olmaz.
 
 **İki istek aynı anda gelirse?** Her yazma işlemi kullanıcının `user_calendars` satırını `SELECT ... FOR UPDATE` ile kilitler. Aynı kullanıcının değişiklikleri sıraya girer, farklı kullanıcılar birbirini beklemez.
 
 ## Zaman
 
-Etkinlikler ve bloklar kullanıcının duvar saatiyle tutulur (`timestamp without time zone`). "Her salı 09:00" yaz saati değişse de 09:00 kalır. Dünya saatine (UTC) yalnızca hatırlatma gönderilirken çevrilir, bunun için kullanıcının saat dilimi saklanır.
+Etkinlikler ve bloklar kullanıcının duvar saatiyle tutulur (`timestamp without time zone`). "Her salı 09:00" yaz saati değişse de 09:00 kalır. Dünya saatine (UTC) yalnızca hatırlatma gönderilirken çevrilir, bunun için kullanıcının saat dilimi saklanır. Saatlerin ileri alındığı gece var olmayan 02:30, 03:30 sayılır.
+
+API de aynı kurala uyar: saatler `2026-12-29T14:00` biçiminde, dilim bilgisi olmadan gidip gelir. Dilim taşıyan bir değer reddedilir, çünkü kullanıcının gördüğü saati sessizce değiştirirdi.
 
 ## Tekrarlayan etkinlikler
 
@@ -53,23 +56,103 @@ Veritabanında tek satır ve bir kural durur (günlük, haftalık, aylık, yıll
 
 ## Hatırlatmalar
 
-Her etkinliğin yalnızca **sıradaki** hatırlatması `event_reminders` tablosunda bekler. Gönderilince bir sonraki tekrarınki hesaplanır, böylece sonsuz tekrar eden bir etkinlik sonsuz satır üretmez.
+Her etkinliğin yalnızca **sıradaki** hatırlatması `event_reminders` tablosunda bekler. Gönderilince bir sonraki tekrarınki hesaplanır, böylece sonsuz tekrar eden bir etkinlik sonsuz satır üretmez. E-posta yalnızca adresini onaylamış üyelere gider.
 
-Arka plan işçisi sıradaki hatırlatmanın saatine kadar uyur, takvim değişince uyanır. Dakikada bir sorgu atmadığı için boşta uyuyan ücretsiz veritabanlarını da uyandırmaz. Satırları `FOR UPDATE SKIP LOCKED` ile alır, bu yüzden iki sunucu çalışsa da aynı hatırlatma iki kez alınmaz. Gönderim başarısız olursa artan aralıklarla yeniden dener, etkinlik başladıysa vazgeçer. E-posta yalnızca adresini onaylamış üyelere gider.
+**Beklemek.** Arka plan işçisi sıradaki hatırlatmanın saatine kadar uyur, takvim değişince uyanır. Sürekli sorgu atmadığı için, boşta kalınca uyuyan ücretsiz veritabanlarını da ayakta tutmaz.
+
+**İki sunucu.** Satır, e-posta giderken `FOR UPDATE SKIP LOCKED` ile kilitli kalır. Başka bir sunucu kilitli satırı atlar, bu yüzden aynı hatırlatmayı iki sunucu birden göndermez. O anda etkinliği değiştiren istek ise gönderimin bitmesini bekler.
+
+**Hata.** Gönderilemeyen hatırlatma 1, 5 ve 15 dakika sonra yeniden denenir. 15 saniye cevap vermeyen posta servisi de hata sayılır.
+
+**Gecikme.** Sunucu uyuduysa hatırlatma uyanınca gider, etkinlik başladıysa gitmez. Bu yüzden bir hatırlatma en geç etkinlikten 5 dakika öncesine kurulabilir.
+
+## Veri modeli
+
+```mermaid
+erDiagram
+    users ||--|| user_calendars : "planlama saatleri"
+    users ||--o{ events : "etkinlikler"
+    users ||--o{ tasks : "işler"
+    users ||--o| plan_proposals : "en fazla bir öneri"
+    events ||--o{ event_exceptions : "değişen günler"
+    events ||--o| event_reminders : "sıradaki hatırlatma"
+    tasks ||--o{ plan_blocks : "ayrılan saatler"
+
+    user_calendars {
+        uuid user_id PK
+        varchar time_zone_id
+        time day_start
+        time day_end
+        int plan_days
+    }
+    events {
+        uuid id PK
+        timestamp start
+        timestamp end
+        int frequency
+        int interval
+        date until
+        int reminder_minutes
+    }
+    event_exceptions {
+        uuid event_id PK
+        date date PK
+        bool is_cancelled
+        timestamp start
+        timestamp end
+    }
+    event_reminders {
+        uuid event_id PK
+        timestamptz due_at
+        int attempts
+    }
+    tasks {
+        uuid id PK
+        int minutes
+        date deadline
+        int priority
+        timestamptz completed_at
+    }
+    plan_blocks {
+        uuid id PK
+        timestamp start
+        timestamp end
+        bool is_pinned
+    }
+    plan_proposals {
+        uuid id PK
+        int status
+        jsonb moves
+        jsonb blocks
+        jsonb previous
+    }
+```
+
+Önerinin içindeki listeler hep bütün olarak yazılıp okunur, bu yüzden ayrı tablolar yerine `jsonb` olarak durur. Kullanıcı silinince ona ait her şey veritabanının silme kuralıyla birlikte gider.
 
 ## Mimari
 
-```
-Tarayıcı (React, three.js)
-   │  /api, aynı adres, HttpOnly çerez
-ASP.NET Core 10 ── DayWell.Planning (planlayıcı, tekrar kuralları)
-   │        └───── arka plan: hatırlatma ve e-posta
-PostgreSQL        E-posta: yerelde SMTP, canlıda Brevo API
-```
-
 - Arayüz ve API tek konteynerde, aynı adresten sunulur. Çerez `SameSite=Strict` kalabilir, CORS ayarı gerekmez.
-- Oturum çerezini imzalayan anahtarlar da PostgreSQL'de durur. Yoksa her yeni sürümde herkesin oturumu kapanırdı.
+- Oturum çerezini şifreleyen anahtarlar da PostgreSQL'de durur. Yoksa her yeni sürümde herkesin oturumu kapanırdı.
 - Hatalar `ProblemDetails` biçiminde ve sabit bir `code` alanıyla döner, Türkçe metni arayüz seçer.
+- E-posta yerelde SMTP ile, canlıda Brevo'nun HTTP API'siyle gider, çünkü ücretsiz sunucularda SMTP portları kapalıdır. İkisi de aynı arayüzün (`IMailer`) arkasındadır.
+
+## Güvenlik
+
+- Oturum çerezi `HttpOnly` ve `SameSite=Strict`: sayfadaki kod okuyamaz, başka bir site onunla istek gönderemez.
+- Şifre isteyen ve e-posta gönderen uçlar ziyaretçi adresi başına sınırlıdır. Arka arkaya beş yanlış şifre hesabı beş dakika kilitler.
+- Ziyaretçinin adresi, Render'ın önündeki Cloudflare'in yazdığı `CF-Connecting-IP` başlığından okunur. `X-Forwarded-For` başlığını ziyaretçi de doldurabildiği için o kullanılmaz.
+- Şifre yenileme, adreste hesap olsun olmasın aynı cevabı verir. E-posta kuyruğa bırakılır, cevap onun gönderilmesini beklemez.
+- E-postalardaki bağlantılar isteğin `Host` başlığından değil ayardan üretilir. Sahte bir başlıkla başka siteye giden bağlantı üretilemez.
+- İçerik güvenliği politikası (CSP) yalnızca sitenin kendi dosyalarını çalıştırır.
+
+## Küçük sunucuda çalışmak
+
+Ücretsiz sunucuda işlemcinin onda biri ve 512 MB bellek var. Aynı sınırlarla yerelde ölçüldü:
+
+- Kod önceden derlenir (ReadyToRun), sunucu 18-25 saniyede açılır.
+- Sunucu açılınca kendi ilk misafiri olur ve hemen çıkar. Yoksa ilk gerçek ziyaretçi "Üye olmadan dene" dedikten sonra 5-10 saniye beklerdi. Isındıktan sonra bu 0,3 saniye sürüyor.
+- Neon kullanılmayan veritabanını beş dakika sonra uyutur ve açık bağlantıları koparır. Sunucu boş bağlantıları iki dakika dolmadan kendisi kapatır, böylece sonraki istek ölü bir bağlantıya denk gelmez.
 
 ## Değerlendirilen seçenekler
 
