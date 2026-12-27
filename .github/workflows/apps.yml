@@ -1,6 +1,7 @@
 name: Apps
 
-# Builds the app for every system and tries it out there. A tag like v1.1.0 also prepares a release.
+# Builds the app for every system and tries it out there. A tag like v1.1.0 also prepares a release, which stays a
+# draft until somebody publishes it on GitHub.
 on:
   push:
     tags: ['v*']
@@ -29,6 +30,9 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+      - if: github.ref_type == 'tag'
+        name: Compare the tag with the version of the app
+        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^version = "\(.*\)"$/\1/p' ../app/src-tauri/Cargo.toml)"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -126,6 +130,19 @@ jobs:
           name: page
           path: web/dist
       - run: npm ci
+      # Android updates an app only if the new version has the same signature. Without the key, as in a pull request from
+      # somebody else, the app gets the one of the Android tools and can only be tried out.
+      - name: Get the key for the signature
+        env:
+          KEY: ${{ secrets.ANDROID_KEY_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ]; then
+            base64 --decode <<< "$KEY" > "$RUNNER_TEMP/daywell.jks"
+            printf 'storeFile=%s\nkeyAlias=daywell\npassword=%s\n' "$RUNNER_TEMP/daywell.jks" "$PASSWORD" > src-tauri/gen/android/keystore.properties
+          else
+            test "$GITHUB_REF_TYPE" != tag
+          fi
       - name: Build
         run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" npx tauri android build --apk --target aarch64 armv7 --config "$WITH_FINISHED_PAGE"
       - name: Collect the installer
@@ -166,6 +183,32 @@ jobs:
           name: seen-windows
           path: '*.png'
 
+  try-macos:
+    needs: desktop
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: installers
+      - run: echo "0.0.0.0 $SERVER" | sudo tee -a /etc/hosts
+      - run: |
+          hdiutil attach installers/DayWell-macos.dmg -mountpoint "$RUNNER_TEMP/dmg"
+          cp -R "$RUNNER_TEMP/dmg/DayWell.app" /Applications
+          codesign --verify --deep --strict /Applications/DayWell.app
+      - run: node app/test/try.mjs macos /Applications/DayWell.app
+      # The virtual Mac draws the calendar, but does not show it on its screen.
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: seen-macos
+          path: '*.png'
+
   try-linux:
     needs: desktop
     strategy:
@@ -202,11 +245,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - device: phone
+          - device: android
             system: google_apis
             profile: pixel_7
           - device: tv
-            system: android-tv
+            system: google-tv
             profile: tv_1080p
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -231,9 +274,27 @@ jobs:
           arch: x86_64
           profile: ${{ matrix.profile }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: node app/test/try.mjs android installers/DayWell-android.apk
+          script: node app/test/try.mjs ${{ matrix.device }} installers/DayWell-android.apk
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: seen-${{ matrix.device }}
           path: '*.png'
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [try-windows, try-macos, try-linux, try-android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '{windows,macos,linux,android}'
+          path: installers
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" installers/* --draft --title "DayWell ${GITHUB_REF_NAME#v}" --notes-file app/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
