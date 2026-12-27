@@ -6,6 +6,8 @@
   margin: 0 -8px;
   padding: 10px 8px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #17181c40 transparent;
 }
 
 .hours {
