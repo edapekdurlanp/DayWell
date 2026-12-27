@@ -16,6 +16,8 @@ function look() {
     return {
       name: get('text') || get('content-desc'),
       isFocused: get('focused') === 'true',
+      isPage: get('class') === 'android.webkit.WebView',
+      left, top, right, bottom,
       x: (left + right) / 2,
       y: (top + bottom) / 2,
     }
@@ -43,8 +45,10 @@ async function choose(name) {
 }
 
 function direction(here, goal) {
-  // The arrows stop at the hours of a day as a whole first. From there, down leads to what is inside.
-  if (here.name === 'Günün saatleri') {
+  // The arrows stop at something that scrolls before they get to what is inside. From there the way is always down.
+  const isInside = goal.x > here.left && goal.x < here.right && goal.y > here.top && goal.y < here.bottom
+
+  if (isInside && !here.isPage) {
     return 'DPAD_DOWN'
   }
 
