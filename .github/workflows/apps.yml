@@ -57,8 +57,9 @@ jobs:
         include:
           - system: windows
             runner: windows-latest
+          # Works for both kinds of processors. Jobs for Macs with an Apple processor often wait too long for one.
           - system: macos
-            runner: macos-latest
+            runner: macos-26-intel
             arguments: --target universal-apple-darwin
           # The oldest system that has everything, because the app needs one that is at least as new.
           - system: linux
@@ -185,7 +186,12 @@ jobs:
 
   try-macos:
     needs: desktop
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # An older system with an Apple processor and a newer one with an Intel processor.
+        runner: [macos-15, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -206,7 +212,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: seen-macos
+          name: seen-${{ matrix.runner }}
           path: '*.png'
 
   try-linux:
