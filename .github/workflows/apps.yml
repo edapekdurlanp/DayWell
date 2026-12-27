@@ -89,11 +89,11 @@ jobs:
           path: web/dist
       - run: npm ci
       - run: npx tauri build --config "$WITH_FINISHED_PAGE" ${{ matrix.arguments }}
-      # The names stay the same in every version, so links to them do too.
+      # The names stay the same in every version, so links to them do too. Tauri keeps some of its tools in the same place.
       - name: Collect the installers
         run: |
           mkdir installers
-          find src-tauri/target -path '*/release/bundle/*' -type f | grep -E '\.(exe|dmg|AppImage|deb|rpm)$' | while read -r file; do
+          find src-tauri/target -path '*/release/bundle/*' -name 'DayWell*' -type f | grep -E '\.(exe|dmg|AppImage|deb|rpm)$' | while read -r file; do
             cp "$file" "installers/DayWell-${{ matrix.system }}.${file##*.}"
           done
           ls -l installers
@@ -216,8 +216,13 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-22.04
+            package: deb
             driver: webkit2gtk-driver
           - runner: ubuntu-26.04
+            package: deb
+            driver: webkitgtk-webdriver
+          - runner: ubuntu-26.04
+            package: AppImage
             driver: webkitgtk-webdriver
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -231,12 +236,20 @@ jobs:
           name: linux
           path: installers
       - run: echo "0.0.0.0 $SERVER" | sudo tee -a /etc/hosts
-      - run: sudo apt-get update && sudo apt-get install --yes ./installers/DayWell-linux.deb ${{ matrix.driver }} xvfb
-      - run: xvfb-run --auto-servernum --server-args='-screen 0 1280x820x24' node app/test/try.mjs linux "$(which daywell)"
+      - run: sudo apt-get update && sudo apt-get install --yes ${{ matrix.driver }} xvfb
+      - if: matrix.package == 'deb'
+        run: |
+          sudo apt-get install --yes ./installers/DayWell-linux.deb
+          echo "PROGRAM=$(which daywell)" >> "$GITHUB_ENV"
+      - if: matrix.package == 'AppImage'
+        run: |
+          chmod +x installers/DayWell-linux.AppImage
+          echo "PROGRAM=$PWD/installers/DayWell-linux.AppImage" >> "$GITHUB_ENV"
+      - run: xvfb-run --auto-servernum --server-args='-screen 0 1280x820x24' node app/test/try.mjs linux "$PROGRAM"
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: seen-${{ matrix.runner }}
+          name: seen-${{ matrix.runner }}-${{ matrix.package }}
           path: '*.png'
 
   try-android:
