@@ -138,12 +138,15 @@
   cursor: pointer;
 }
 
-/* The real control lies over its label, so it can be clicked and focused as usual. */
+/*
+ * The real control lies over its label, so it can be clicked and focused as usual. It is not quite see-through, because
+ * the arrows of a remote control pass over what is.
+ */
 .choice input {
   position: absolute;
   inset: 0;
   margin: 0;
-  opacity: 0;
+  opacity: 0.001;
   cursor: inherit;
 }
 

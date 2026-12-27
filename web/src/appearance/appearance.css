@@ -65,14 +65,14 @@
   background: conic-gradient(#f0b896, #e6d5b0, #b3c394, #8ecfb4, #74bbdc, #b9ace0, #e8aebb, #f0b896);
 }
 
-/* The real control lies over its color, so it can be clicked and focused as usual. */
+/* The real control lies over its color, like the ones in form.css. */
 .swatch input {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
-  opacity: 0;
+  opacity: 0.001;
   cursor: inherit;
 }
 
