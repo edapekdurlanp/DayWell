@@ -136,17 +136,25 @@ function Notice() {
 
 /**
  * Escape leaves what is open. The left and right arrows turn the pages, and the others lead to the days, which is
- * how a remote control gets there. A control that is in use and an open menu keep their keys.
+ * how a remote control gets there. A control that is in use and an open menu keep their keys. Enter chooses an option:
+ * a remote control has no space bar, and by itself the browser would send the form.
  */
 function useKeys({ isMenuOpen, onBack, onTurn }: { isMenuOpen: boolean; onBack: (() => void) | null; onTurn(by: number): void }) {
   const press = useEffectEvent((event: KeyboardEvent) => {
     const isOn = (selector: string) => event.target instanceof Element && event.target.closest(selector) !== null
     const isFree = !isMenuOpen && !isOn(':focus-visible, input, select, .panel, .month-grid')
     const isInBar = !isMenuOpen && isOn('.bar')
+    const option = event.target instanceof HTMLInputElement && ['radio', 'checkbox'].includes(event.target.type) ? event.target : null
     const leadsToDays = event.key === 'ArrowDown' ? isFree || isInBar : event.key === 'ArrowUp' && isOn('.bottom-line')
 
     if (event.key === 'Escape') {
       onBack?.()
+    } else if (event.key === 'Enter' && option) {
+      event.preventDefault()
+
+      if (!event.repeat) {
+        option.click()
+      }
     } else if (leadsToDays) {
       event.preventDefault()
       focusDay()
