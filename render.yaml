@@ -1,0 +1,29 @@
+# Render reads this file and sets up the server: https://render.com/docs/blueprint-spec
+# The database is at Neon, because a free database at Render is deleted after 30 days.
+services:
+  - type: web
+    name: daywell
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "8080"
+
+      # Render asks for these once, when the server is created.
+      - key: ConnectionStrings__Database # the postgresql:// address from Neon
+        sync: false
+      - key: Email__Provider # Brevo, or Log to do without mails
+        sync: false
+      - key: Email__BrevoApiKey
+        sync: false
+      - key: Email__FromAddress
+        sync: false
+
+      # Render and Cloudflare stand in front of the server. Only Cloudflare writes this header.
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      - key: ForwardedHeaders__ForwardedForHeaderName
+        value: CF-Connecting-IP

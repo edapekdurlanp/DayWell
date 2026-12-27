@@ -1,0 +1,13 @@
+# Only what the image is built from
+*
+!global.json
+!Directory.Build.props
+!src
+!web
+
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env*
+src/DayWell.Api/wwwroot
