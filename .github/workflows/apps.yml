@@ -1,0 +1,135 @@
+name: Apps
+
+# Builds the app for every system and tries it out there. A tag like v1.1.0 also prepares a release.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['app/**', '.github/workflows/apps.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The page is built only once, so every app gets the same one.
+  WITH_FINISHED_PAGE: '{ "build": { "beforeBuildCommand": null } }'
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: npm ci
+      - run: npm run engine
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: web/dist
+
+  desktop:
+    needs: page
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows
+            runner: windows-latest
+            files: nsis/*.exe
+          - system: macos
+            runner: macos-latest
+            arguments: --target universal-apple-darwin
+            files: dmg/*.dmg
+          # The oldest system that has everything, because the app needs one that is at least as new.
+          - system: linux
+            runner: ubuntu-22.04
+            files: '*/*.{AppImage,deb,rpm}'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - if: matrix.system == 'linux'
+        run: sudo apt-get update && sudo apt-get install --yes libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils
+      - if: matrix.system == 'macos'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+          path: web/dist
+      - run: npm ci
+      - run: npx tauri build --config "$WITH_FINISHED_PAGE" ${{ matrix.arguments }}
+      - name: Collect the installers
+        run: |
+          shopt -s globstar nullglob
+          mkdir installers
+          cp src-tauri/target/**/release/bundle/${{ matrix.files }} installers
+          ls -l installers
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: app/installers
+
+  android:
+    needs: page
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # Phones have 64 bits, but many televisions have only 32.
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+          path: web/dist
+      - run: npm ci
+      - name: Build
+        run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" npx tauri android build --apk --target aarch64 armv7 --config "$WITH_FINISHED_PAGE"
+      - run: mkdir installers && cp src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk installers && ls -l installers
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: app/installers
