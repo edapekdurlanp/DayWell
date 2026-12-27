@@ -170,7 +170,7 @@ public class FillTests
         var plan = s.Fill();
 
         // The first block is over and the second one is under way, so nothing is missing.
-        Assert.Equal(["Report 04 13:00-15:00"], s.Blocks(plan));
+        Assert.Equal(["Report 04 09:00-10:00", "Report 04 13:00-15:00"], s.Blocks(plan));
         Assert.Empty(plan.Unplaced);
     }
 

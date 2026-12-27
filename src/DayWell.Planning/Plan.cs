@@ -27,7 +27,7 @@ public sealed record PlanInput(
     IReadOnlyList<PlanTask> Tasks,
     IReadOnlyList<Block> Blocks);
 
-/// <param name="Blocks">All blocks that are not over yet.</param>
+/// <param name="Blocks">All blocks of the open tasks as they should be now. Those that are over are unchanged.</param>
 /// <param name="Moves">What changed compared with the blocks in the input.</param>
 /// <param name="Unplaced">Minutes that did not fit before the deadline, by task.</param>
 public sealed record Plan(

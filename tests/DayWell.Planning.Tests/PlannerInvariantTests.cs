@@ -19,7 +19,7 @@ public class PlannerInvariantTests
             CheckNewBlocks(input, plan);
             CheckMinutes(input, plan);
 
-            var again = Planner.Fill(input with { Blocks = After(input, plan) });
+            var again = Planner.Fill(input with { Blocks = plan.Blocks });
             Assert.Empty(again.Moves);
         }
     }
@@ -31,7 +31,7 @@ public class PlannerInvariantTests
         foreach (var random in RandomInputs(seed))
         {
             // The application always fills before it rearranges.
-            var input = random with { Blocks = After(random, Planner.Fill(random)) };
+            var input = random with { Blocks = Planner.Fill(random).Blocks };
             var plan = Planner.Rearrange(input);
 
             // What a running block has already used up is history, only the time ahead has to be free.
@@ -42,7 +42,7 @@ public class PlannerInvariantTests
             CheckNewBlocks(input, plan);
             CheckMinutes(input, plan);
 
-            var again = Planner.Rearrange(input with { Blocks = After(input, plan) });
+            var again = Planner.Rearrange(input with { Blocks = plan.Blocks });
             Assert.Empty(again.Moves);
         }
     }
@@ -69,23 +69,16 @@ public class PlannerInvariantTests
     {
         foreach (var task in input.Tasks)
         {
-            var past = input.Blocks.Where(block => block.TaskId == task.Id && block.End <= input.Now).Sum(block => block.Range.Minutes);
-            var planned = plan.Blocks.Where(block => block.TaskId == task.Id).Sum(block => block.Range.Minutes);
+            var given = plan.Blocks.Where(block => block.TaskId == task.Id).Sum(block => block.Range.Minutes);
 
-            Assert.Equal(Math.Max(task.Minutes, past + PinnedMinutes(input, task)), past + planned + plan.Unplaced.GetValueOrDefault(task.Id));
+            Assert.Equal(task.Minutes, given + plan.Unplaced.GetValueOrDefault(task.Id));
         }
     }
-
-    private static int PinnedMinutes(PlanInput input, PlanTask task) =>
-        input.Blocks.Where(block => block.TaskId == task.Id && block.IsPinned && block.End > input.Now).Sum(block => block.Range.Minutes);
 
     private static int Need(PlanInput input, PlanTask task) =>
         task.Minutes - input.Blocks
             .Where(block => block.TaskId == task.Id)
             .Sum(block => Math.Max(0, new TimeRange(block.Start, block.End < input.Now || block.IsPinned ? block.End : input.Now).Minutes));
-
-    private static List<Block> After(PlanInput input, Plan plan) =>
-        [.. input.Blocks.Where(block => block.End <= input.Now), .. plan.Blocks];
 
     /// <summary>A week or so with events, tasks and blocks at random places. "Now" is on a quarter hour to keep the checks simple.</summary>
     private static IEnumerable<PlanInput> RandomInputs(int seed)

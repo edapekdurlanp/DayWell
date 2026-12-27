@@ -4,6 +4,7 @@ namespace DayWell.Planning;
 internal sealed class Draft
 {
     private readonly List<TimeRange> _free;
+    private readonly List<Block> _over;
     private readonly List<Block> _pinned;
 
     public Draft(PlanInput input)
@@ -19,6 +20,7 @@ internal sealed class Draft
 
         Planned = new Layout(MostUrgentFirst.ToDictionary(task => task, task => task.Planned));
 
+        _over = [.. input.Blocks.Where(block => block.End <= start)];
         _pinned = [.. input.Blocks.Where(block => block.IsPinned && block.End > start)];
         _free = FreeTimeFor(input, start);
     }
@@ -42,6 +44,7 @@ internal sealed class Draft
 
     public Plan ToPlan(Layout layout) => new(
         [
+            .. _over,
             .. _pinned,
             .. from task in MostUrgentFirst
                from range in FreeTime.Merge([.. task.Running, .. layout.PartsOf(task)])

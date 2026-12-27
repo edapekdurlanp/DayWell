@@ -1,7 +1,7 @@
 namespace DayWell.Planning;
 
 /// <summary>Rounds times to the quarter hours on which blocks begin and end.</summary>
-internal static class Grid
+public static class Grid
 {
     private const long Step = Planner.GridMinutes * TimeSpan.TicksPerMinute;
 
