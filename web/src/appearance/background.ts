@@ -14,6 +14,9 @@ export const BACKGROUNDS: [color: Color, name: string][] = [
 
 export const DEFAULT_BACKGROUND: Color = '#74bbdc'
 
+/** The color of the panels. */
+export const PAPER: Color = '#fdfdfb'
+
 const INK = '#17181c'
 const WHITE = '#ffffff'
 
@@ -54,6 +57,6 @@ export function paintBackground(color: Color) {
   style.setProperty('--background-dark', dark)
   style.setProperty('--on-background', text)
 
-  // The bar of the browser or of the phone above the page.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light)
+  // The bar of the browser above the page.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', base)
 }

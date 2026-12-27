@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCalendar, useSession } from './api/queries.ts'
 import { Appearance } from './appearance/Appearance.tsx'
-import { isDark } from './appearance/background.ts'
+import { isDark, PAPER } from './appearance/background.ts'
 import { usePreferences } from './appearance/preferences.ts'
 import { useStatusBar } from './appearance/useStatusBar.ts'
 import { BottomLine } from './BottomLine.tsx'
@@ -50,7 +50,8 @@ export function App({ initialView }: { initialView: View | null }) {
   // On a phone the panel covers the whole calendar, so nothing has to make room.
   const isPhone = useMedia('(max-width: 700px), (max-height: 500px)')
   const panelWidth = isOpen && !isPhone ? PANEL_WIDTH : 0
-  useStatusBar(isDark(background) && !(isOpen && isPhone))
+  const isCovered = isOpen && isPhone
+  useStatusBar(isCovered ? PAPER : background, !isCovered && isDark(background))
 
   const playTurn = (duration: number) => void playPageTurn(duration)
 

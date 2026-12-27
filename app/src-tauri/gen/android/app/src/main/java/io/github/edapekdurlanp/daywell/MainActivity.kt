@@ -1,12 +1,15 @@
 package io.github.edapekdurlanp.daywell
 
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -26,13 +29,19 @@ class MainActivity : TauriActivity() {
       SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
       SystemBarStyle.auto(LIGHT_SHADE, DARK_SHADE) { false },
     )
+
+    // Left with the back button, the app stays open in the background. Since Android 12 it does so by itself.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
+    }
+
     super.onCreate(savedInstanceState)
   }
 
   override fun onWebViewCreate(webView: WebView) {
-    if (webViewVersion() >= KNOWS_SAFE_AREAS) {
-      webView.addJavascriptInterface(StatusBar(), "DayWellStatusBar")
-    } else {
+    webView.addJavascriptInterface(StatusBar(), "DayWellStatusBar")
+
+    if (webViewVersion() < KNOWS_SAFE_AREAS) {
       keepPageBetweenBars()
     }
   }
@@ -48,10 +57,11 @@ class MainActivity : TauriActivity() {
   private fun webViewVersion() =
     WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
 
-  /** The page knows which color the user has chosen, and the clock and the battery stand on it. */
+  /** The page knows which color the user has chosen. The clock and the battery stand on it, or on a bar beside it. */
   private inner class StatusBar {
     @JavascriptInterface
-    fun setDark(isDark: Boolean) = runOnUiThread {
+    fun setColor(color: String, isDark: Boolean) = runOnUiThread {
+      window.setBackgroundDrawable(Color.parseColor(color).toDrawable())
       WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDark
     }
   }

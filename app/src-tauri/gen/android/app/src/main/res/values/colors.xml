@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- What the page shows at its upper edge -->
-    <color name="background">#8FCBE6</color>
+    <!-- What is there until the page has its own color -->
+    <color name="background">#74BBDC</color>
 </resources>
