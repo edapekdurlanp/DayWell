@@ -41,15 +41,17 @@ const FIRST_TURN_MS = 750
 const CLOSE_UP = 1.17
 const LEAN_TO_DAY = 0.3
 
-/** Pixels at the upper edge that belong to the menu. A calendar that comes closer stays below it. */
-const MENU_HEIGHT = 74
-
-/** On an upright phone the calendar stands between its name at the top and the menu at the bottom, in pixels. */
-const PHONE_TOP = 62
-const PHONE_BOTTOM = 72
+/**
+ * The pixels above and below the calendar that it leaves free: for the menu and a line of text, or on an upright
+ * phone for the name and the menu. When it comes closer, it keeps a little more distance from what is above it.
+ */
+const ABOVE = 62
+const ABOVE_CLOSE_UP = 74
+const BELOW = 104
+const BELOW_ON_PHONE = 72
 
 /** How much higher than its paper the calendar is, with the rings and the board. */
-const WITH_STAND = 1.092
+const WITH_STAND = { wide: 1.142, tall: 1.092 }
 
 /** A picture that takes longer than this many milliseconds is slow enough to see, so it gets fewer pixels. */
 const SLOW_FRAME = 45
@@ -426,19 +428,18 @@ export class DeskCalendar {
     const halfView = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     const distanceFor = (length: number, pixels: number) => ((length / pixels) * height) / 2 / halfView
     const fitWidth = distanceFor(paper.width * (isTall ? 1.19 : lerp(1.2, 1.14, clamp01(panel / 420))), free.width)
-    const phoneHeight = free.height - PHONE_TOP - PHONE_BOTTOM
-    const fitHeight = isPhone
-      ? distanceFor(paper.height * WITH_STAND, phoneHeight)
-      : distanceFor(paper.height * (isTall ? 1.4 : 1.6), free.height)
+    const between = free.height - ABOVE - (isPhone ? BELOW_ON_PHONE : BELOW)
+    const fitBetween = isPhoneOnItsSide ? 0 : distanceFor(paper.height * WITH_STAND[this.format.name], between)
+    const fitHeight = isPhone ? 0 : distanceFor(paper.height * (isTall ? 1.4 : 1.6), free.height)
 
-    const fit = Math.max(fitHeight, fitWidth)
+    const fit = Math.max(fitBetween, fitHeight, fitWidth)
     const { amount, day } = this.closeUp
     const distance = (fit * (1 + intro * 0.5)) / lerp(1, CLOSE_UP, amount)
 
     // If a phone is higher than necessary, most of the room that is left goes below the calendar.
-    const spare = phoneHeight * (1 - fitHeight / fit)
+    const spare = between * (1 - fitBetween / fit)
     const up = isPhone
-      ? height / 2 - (insets.top + PHONE_TOP + spare / 4 + (phoneHeight - spare) / 2)
+      ? height / 2 - (insets.top + ABOVE + spare / 4 + (between - spare) / 2)
       : height * (isTall ? 0.022 : 0.04) + (insets.bottom - insets.top) / 2
 
     // A phone on its side has the menu on the left and a line of text on the right, which is wider.
@@ -456,10 +457,10 @@ export class DeskCalendar {
     this.camera.lookAt(centre)
     this.camera.updateMatrixWorld()
 
-    // Coming closer, the calendar grows downwards and not into the menu.
+    // In a low window and when it comes closer, the calendar moves down and not into the menu.
     const corners = [-1, 1].map((side) => this.top.clone().setX(this.top.x * side).project(this.camera).y)
     const top = ((1 - Math.max(...corners)) / 2) * height
-    const down = Math.max(0, MENU_HEIGHT + insets.top - top) * amount
+    const down = lerp(isPhoneOnItsSide ? 0 : ABOVE, ABOVE_CLOSE_UP, amount) + insets.top - top
 
     if (down > 0) {
       this.camera.setViewOffset(width, height, right, up - down, width, height)
