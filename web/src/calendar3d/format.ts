@@ -62,9 +62,13 @@ export function cellAt(format: PageFormat, month: Month, index: number): Box {
 export const cellOf = (format: PageFormat, date: IsoDate, month: Month): Box =>
   cellAt(format, month, offset(month) + dayOfMonth(date) - 1)
 
-/** The same box without a margin on each side. */
-export const shrink = ({ x, y, width, height }: Box, margin: number): Box =>
-  ({ x: x + margin, y: y + margin, width: width - 2 * margin, height: height - 2 * margin })
+/** What a mark on a day covers. In a wide cell the text begins at the left edge, so the mark begins before it. */
+export function markOf(format: PageFormat, date: IsoDate, month: Month): Box {
+  const { x, y, width, height } = cellOf(format, date, month)
+  const [left, right] = format.isCompact ? [4, 4] : [-8, 12]
+
+  return { x: x + left, y: y + 4, width: width - left - right, height: height - 8 }
+}
 
 /** The four sides of a box, each as a thin box. */
 export const sidesOf = ({ x, y, width, height }: Box, thickness: number): Box[] => [

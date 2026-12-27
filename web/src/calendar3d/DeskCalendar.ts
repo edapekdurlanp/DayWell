@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { monthOf, type IsoDate, type Month } from '../calendar/dates.ts'
 import type { MonthPage } from '../calendar/monthPage.ts'
-import { cellOf, PIXELS_PER_UNIT, shrink, sidesOf, targetAt, type Box, type PageFormat, type Target } from './format.ts'
+import { cellOf, markOf, PIXELS_PER_UNIT, sidesOf, targetAt, type Box, type PageFormat, type Target } from './format.ts'
 import { PageTextures } from './pageTextures.ts'
 import { HOLE_DEPTH, RING_CENTRE, RING_RADIUS, Sheet } from './paper.ts'
 
@@ -394,7 +394,7 @@ export class DeskCalendar {
   private placeMarks() {
     const isAtRest = !this.turn && this.position === this.target
     const cell = (date: IsoDate | null) =>
-      isAtRest && date !== null && monthOf(date) === this.target ? shrink(cellOf(this.format, date, this.target), 4) : null
+      isAtRest && date !== null && monthOf(date) === this.target ? markOf(this.format, date, this.target) : null
 
     this.place(this.hoverMark, cell(this.hovered.kind === 'day' ? this.hovered.date : null))
     this.place(this.selectionMark, cell(this.selected))
