@@ -59,6 +59,21 @@ button {
   cursor: pointer;
 }
 
+/* The page replaces this as soon as its scripts run. An old browser cannot read them, so it says why nothing happens. */
+.not-started {
+  max-width: 420px;
+  margin: 40vh auto;
+  padding: 0 24px;
+  text-align: center;
+  animation: not-started 8s;
+}
+
+@keyframes not-started {
+  0%, 99% {
+    visibility: hidden;
+  }
+}
+
 .calendar-3d {
   position: fixed;
   inset: 0;
