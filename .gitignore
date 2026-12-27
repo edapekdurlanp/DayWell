@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Web
+node_modules/
+dist/
+*.local
+
+# The web build is copied here when the container is built
+src/DayWell.Api/wwwroot/
+
+# Secrets and local tools
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.superpowers/
+.playwright-mcp/
+.serena/
+.DS_Store

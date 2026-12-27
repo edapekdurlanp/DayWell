@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DayWell.Api/DayWell.Api.csproj" />
+    <Project Path="src/DayWell.Planning/DayWell.Planning.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DayWell.Planning.Tests/DayWell.Planning.Tests.csproj" />
+  </Folder>
+</Solution>
