@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
 namespace DayWell.Api.Data;
@@ -28,6 +30,10 @@ public static class DatabaseRegistration
     {
         await using var scope = app.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+
+        // EF looks for its table of migrations by reading it. In a new database that fails, which is harmless but fills the log
+        // of the very first start with errors.
+        await database.GetService<IHistoryRepository>().CreateIfNotExistsAsync();
 
         // Asking first is much cheaper than MigrateAsync, which compares the whole model even if there is nothing to do.
         if ((await database.GetPendingMigrationsAsync()).Any())
