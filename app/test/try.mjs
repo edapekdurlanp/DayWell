@@ -45,25 +45,36 @@ async function connectToDevTools() {
 
   const socket = new WebSocket(page.webSocketDebuggerUrl)
   await once(socket, 'open')
+  const waiting = new Map()
+
+  socket.addEventListener('message', ({ data }) => {
+    const { id, error, result } = JSON.parse(data)
+    const problem = error ?? result?.exceptionDetails
+    const { resolve, reject } = waiting.get(id) ?? {}
+    waiting.delete(id)
+
+    if (problem) {
+      reject?.(new Error(JSON.stringify(problem)))
+    } else {
+      resolve?.(result)
+    }
+  })
+
+  // An app that crashes does not answer any more.
+  socket.addEventListener('close', () => {
+    for (const { reject } of waiting.values()) {
+      reject(new Error('The app has closed the connection'))
+    }
+  })
+
   let last = 0
 
   function send(method, params) {
     const id = ++last
+    const answer = Promise.withResolvers()
+    waiting.set(id, answer)
     socket.send(JSON.stringify({ id, method, params }))
-
-    return new Promise((resolve, reject) => {
-      socket.addEventListener('message', function listen({ data }) {
-        const answer = JSON.parse(data)
-        if (answer.id === id) {
-          socket.removeEventListener('message', listen)
-          if (answer.error || answer.result.exceptionDetails) {
-            reject(new Error(JSON.stringify(answer.error ?? answer.result.exceptionDetails)))
-          } else {
-            resolve(answer.result)
-          }
-        }
-      })
-    })
+    return answer.promise
   }
 
   async function run(action, ...values) {
@@ -76,7 +87,7 @@ async function connectToDevTools() {
 
   return {
     run,
-    picture: async () => (await send('Page.captureScreenshot', { format: 'png' })).data,
+    picture: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
     disconnect: () => socket.close(),
   }
 }
@@ -106,12 +117,13 @@ async function connectToWebDriver(capabilities) {
       }
       return value
     },
-    picture: () => send('GET', `${session}/screenshot`),
+    picture: async () => Buffer.from(await send('GET', `${session}/screenshot`), 'base64'),
     disconnect: () => send('DELETE', session),
   }
 }
 
 const adb = (...command) => execFileSync('adb', command, { encoding: 'utf8' }).trim()
+const screen = () => execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 50_000_000 })
 
 const platforms = {
   windows: {
@@ -146,6 +158,7 @@ const platforms = {
     prepare() {
       adb('install', '-r', file)
       adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
+      return () => console.log(adb('logcat', '-d', '-b', 'crash'))
     },
     async open() {
       adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`)
@@ -158,7 +171,7 @@ const platforms = {
         adb('shell', 'am', 'force-stop', APP)
       }
 
-      return { ...page, close }
+      return { ...page, picture: screen, close }
     },
   },
 }
@@ -211,12 +224,12 @@ let app
 try {
   app = await open()
   await app.run(addTask, title)
-  writeFileSync(`${platform}-1.png`, await app.picture(), 'base64')
+  writeFileSync(`${platform}-1.png`, await app.picture())
   await app.close()
 
   app = await open()
   const tasks = await app.run(listTasks)
-  writeFileSync(`${platform}-2.png`, await app.picture(), 'base64')
+  writeFileSync(`${platform}-2.png`, await app.picture())
 
   if (!tasks.includes(title)) {
     throw new Error(`"${title}" is gone after a restart. The tasks are: ${tasks.join(', ') || 'none'}`)
