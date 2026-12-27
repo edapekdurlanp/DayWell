@@ -105,6 +105,17 @@
   font-size: 16px;
 }
 
+/* Only on an iPhone or iPad, where dates and times come with a width of their own and stand in the middle. */
+@supports (-webkit-touch-callout: none) {
+  .field :is([type='date'], [type='time']) {
+    appearance: none;
+  }
+
+  .field ::-webkit-date-and-time-value {
+    text-align: start;
+  }
+}
+
 .choice {
   margin: 0;
   padding: 0;

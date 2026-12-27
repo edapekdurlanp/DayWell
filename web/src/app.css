@@ -42,6 +42,19 @@
   }
 }
 
+/* An upright tablet. On a phone the panel covers all of them. */
+@media (min-width: 701px) and (max-width: 940px) and (min-height: 501px) {
+  .app:has(.panel.is-open) .bar nav button:nth-child(n + 3) {
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 780px) and (min-height: 501px) {
+  .app:has(.panel.is-open) .bar nav button:nth-child(2) {
+    visibility: hidden;
+  }
+}
+
 .button.is-white {
   background: #fff;
 }
