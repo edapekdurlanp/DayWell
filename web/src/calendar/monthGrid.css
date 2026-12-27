@@ -1,0 +1,172 @@
+.month-grid {
+  position: fixed;
+  inset: 84px calc(var(--panel-width) + 24px) 24px 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  background: var(--paper);
+  overflow: auto;
+}
+
+.month-grid:has(~ .bottom-line) {
+  bottom: 118px;
+}
+
+/* Out of sight, but still there for the keyboard and for screen readers. */
+.month-grid.is-hidden {
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.month-grid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.month-grid h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.month-grid table {
+  flex: 1;
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.month-grid th {
+  padding: 6px;
+  border-bottom: 2px solid var(--ink);
+  text-align: left;
+}
+
+.month-grid td {
+  height: 88px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.month-grid .day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.month-grid .day:hover {
+  background: #17181c12;
+}
+
+.month-grid .day.is-selected {
+  background: #17181c21;
+}
+
+.month-grid b {
+  font-size: 17px;
+  font-stretch: 125%;
+}
+
+.month-grid :is(.is-holiday b, td:last-child b) {
+  color: var(--red);
+}
+
+.month-grid td .is-today b {
+  margin: -3px -4px;
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: var(--red);
+  color: #fff;
+}
+
+.month-grid .line {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  font-stretch: 80%;
+  white-space: nowrap;
+}
+
+.month-grid .line.is-task {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--mint);
+}
+
+.month-grid .line.is-done {
+  color: var(--grey);
+}
+
+.month-grid .line.is-holiday {
+  color: var(--red);
+}
+
+.month-grid .line.is-event {
+  padding-left: 6px;
+  border-left: 3px solid var(--ink);
+}
+
+.month-grid small {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--grey);
+}
+
+@media (max-width: 700px) {
+  .month-grid {
+    inset: 64px 8px 84px;
+    padding: 12px 8px;
+  }
+
+  .month-grid:has(~ .bottom-line) {
+    bottom: 172px;
+  }
+
+  .month-grid td {
+    height: 60px;
+  }
+
+  /* No room for words: every line becomes a small bar. */
+  .month-grid .line {
+    height: 5px;
+    width: 60%;
+    border-radius: 3px;
+    background: #17181c38;
+    font-size: 0;
+  }
+
+  .month-grid .line.is-event {
+    border: 0;
+    background: var(--ink);
+  }
+
+  .month-grid .line.is-holiday {
+    background: var(--red);
+  }
+
+  .month-grid small {
+    top: auto;
+    right: 6px;
+    bottom: 4px;
+  }
+}
