@@ -1,5 +1,7 @@
 # DayWell
 
+[![Testler](https://github.com/edapekdurlanp/DayWell/actions/workflows/ci.yml/badge.svg)](https://github.com/edapekdurlanp/DayWell/actions/workflows/ci.yml)
+
 Gününü planlayan bir web takvimi. Derslerini ve toplantılarını girersin, yapman gereken işlerin süresini ve son gününü yazarsın, DayWell de bu işleri boş saatlerine yerleştirir. Araya yeni bir şey girerse önce yeni planı gösterir, sen onaylamadan hiçbir işi taşımaz.
 
 ![Masa takviminin yaprağı döner, deneme takvimi açılır, saat 14:00 için bir toplantı eklenir ve DayWell'in önerdiği yeni plan onaylanır](docs/images/daywell.webp)
