@@ -116,7 +116,8 @@
     padding: 14px 6px;
   }
 
-  .bar nav button:focus-visible {
+  .bar nav button:focus-visible,
+  .bottom-line button:focus-visible {
     outline-color: var(--ink);
   }
 
@@ -133,20 +134,42 @@
     margin-left: auto;
   }
 
-  .bar nav .button.is-white {
+  .bar nav .button.is-white,
+  .bottom-line .button.is-white {
     background: #17181c0f;
   }
 
+  /* Between the calendar and the menu there is no room to spare, so it lies on a card. */
   .bottom-line {
-    bottom: calc(76px + var(--inset-bottom));
+    right: 8px;
+    bottom: calc(70px + var(--inset-bottom));
+    left: 8px;
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 9px 14px;
+    padding: 11px 11px 11px 15px;
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow: 0 4px 20px #17181c33;
   }
 
   .bar:not(:has(nav)) ~ .bottom-line {
-    bottom: calc(18px + var(--inset-bottom));
+    bottom: calc(8px + var(--inset-bottom));
   }
 
   .bottom-line p {
-    font-size: 15.5px;
+    flex: 1 1 190px;
+    color: var(--ink);
+    font-size: 14.5px;
+    text-align: left;
+  }
+
+  .bottom-line div {
+    gap: 7px;
+  }
+
+  .bottom-line .button {
+    padding: 12px 11px;
   }
 
   .notice {

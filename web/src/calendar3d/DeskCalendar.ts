@@ -18,6 +18,13 @@ export interface DeskCalendarOptions {
   onPageTurn(duration: number): void
 }
 
+export interface Insets {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 /** How far the front and the back of the stand lean, in radians. */
 const LEAN = 0.3
 const BOARD = '#c92f27'
@@ -36,6 +43,13 @@ const LEAN_TO_DAY = 0.3
 
 /** Pixels at the upper edge that belong to the menu. A calendar that comes closer stays below it. */
 const MENU_HEIGHT = 74
+
+/** On an upright phone the calendar stands between its name at the top and the menu at the bottom, in pixels. */
+const PHONE_TOP = 62
+const PHONE_BOTTOM = 72
+
+/** How much higher than its paper the calendar is, with the rings and the board. */
+const WITH_STAND = 1.092
 
 /** A picture that takes longer than this many milliseconds is slow enough to see, so it gets fewer pixels. */
 const SLOW_FRAME = 45
@@ -80,7 +94,7 @@ export class DeskCalendar {
   /** The upper end of the rings, the highest point of the calendar. */
   private readonly top = new THREE.Vector3()
 
-  private size = { width: 1, height: 1, menu: MENU_HEIGHT }
+  private size = { width: 1, height: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 } }
   private readonly pixelRatio = Math.min(window.devicePixelRatio, 2)
   /** The pixel ratio while something moves. Lower than the other one on a slow device. */
   private movingPixelRatio = this.pixelRatio
@@ -141,9 +155,8 @@ export class DeskCalendar {
     root.add(this.pagePlane, this.hoverMark, this.selectionMark, ...this.focusFrame)
   }
 
-  /** @param insetTop Pixels at the upper edge that the phone needs for itself. */
-  resize(width: number, height: number, insetTop: number) {
-    this.size = { width, height, menu: MENU_HEIGHT + insetTop }
+  resize(width: number, height: number, insets: Insets) {
+    this.size = { width, height, insets }
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
@@ -401,23 +414,36 @@ export class DeskCalendar {
   }
 
   private placeCamera(intro: number) {
-    const { width, height } = this.size
+    const { width, height, insets } = this.size
     const isTall = this.format.name === 'tall'
     const isPhone = isTall && width <= 700
+    const isPhoneOnItsSide = height <= 500
     const paper = { width: this.format.width / PIXELS_PER_UNIT, height: this.format.height / PIXELS_PER_UNIT }
 
     // Far enough away that the paper fits into the part of the window beside the panel.
     const panel = Math.min(this.panel.width, width * 0.6)
+    const free = { width: width - panel - insets.left - insets.right, height: height - insets.top - insets.bottom }
     const halfView = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
-    const fitHeight = (paper.height * (isPhone ? 1.32 : isTall ? 1.4 : 1.6)) / 2 / halfView
-    const fitWidth = (paper.width * (isTall ? 1.19 : lerp(1.2, 1.14, clamp01(panel / 420)))) / 2 / halfView / ((width - panel) / height)
-    const { amount, day } = this.closeUp
-    const distance = (Math.max(fitHeight, fitWidth) * (1 + intro * 0.5)) / lerp(1, CLOSE_UP, amount)
+    const distanceFor = (length: number, pixels: number) => ((length / pixels) * height) / 2 / halfView
+    const fitWidth = distanceFor(paper.width * (isTall ? 1.19 : lerp(1.2, 1.14, clamp01(panel / 420))), free.width)
+    const phoneHeight = free.height - PHONE_TOP - PHONE_BOTTOM
+    const fitHeight = isPhone
+      ? distanceFor(paper.height * WITH_STAND, phoneHeight)
+      : distanceFor(paper.height * (isTall ? 1.4 : 1.6), free.height)
 
-    // Phones have their menu at the bottom, so the calendar stands a little higher there.
-    const up = height * (isPhone ? 0.05 : isTall ? 0.022 : 0.04)
+    const fit = Math.max(fitHeight, fitWidth)
+    const { amount, day } = this.closeUp
+    const distance = (fit * (1 + intro * 0.5)) / lerp(1, CLOSE_UP, amount)
+
+    // If a phone is higher than necessary, most of the room that is left goes below the calendar.
+    const spare = phoneHeight * (1 - fitHeight / fit)
+    const up = isPhone
+      ? height / 2 - (insets.top + PHONE_TOP + spare / 4 + (phoneHeight - spare) / 2)
+      : height * (isTall ? 0.022 : 0.04) + (insets.bottom - insets.top) / 2
+
+    // A phone on its side has the menu on the left and a line of text on the right, which is wider.
     const paperWidth = (paper.width / 2 / halfView / distance) * height
-    const right = panel / 2 + paperWidth * day * LEAN_TO_DAY * amount
+    const right = (panel + insets.right - insets.left) / 2 + (isPhoneOnItsSide ? 26 : 0) + paperWidth * day * LEAN_TO_DAY * amount
     this.camera.setViewOffset(width, height, right, up, width, height)
 
     const yaw = (isTall ? 0.05 : 0.09) + this.sway.x * 0.1 + intro * 0.9
@@ -433,7 +459,7 @@ export class DeskCalendar {
     // Coming closer, the calendar grows downwards and not into the menu.
     const corners = [-1, 1].map((side) => this.top.clone().setX(this.top.x * side).project(this.camera).y)
     const top = ((1 - Math.max(...corners)) / 2) * height
-    const down = Math.max(0, this.size.menu - top) * amount
+    const down = Math.max(0, MENU_HEIGHT + insets.top - top) * amount
 
     if (down > 0) {
       this.camera.setViewOffset(width, height, right, up - down, width, height)

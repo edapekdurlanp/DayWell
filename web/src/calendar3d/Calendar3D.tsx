@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
 import type { IsoDate, Month } from '../calendar/dates.ts'
 import type { MonthPage } from '../calendar/monthPage.ts'
-import { DeskCalendar } from './DeskCalendar.ts'
+import { DeskCalendar, type Insets } from './DeskCalendar.ts'
 import { loadFonts } from './drawPage.ts'
 import { formatFor, type PageFormat } from './format.ts'
 
@@ -26,6 +26,13 @@ interface Props {
 
 /** A swipe has to be at least this long to turn the page. */
 const SWIPE = 50
+
+/** What a phone needs at the edges of its screen, in pixels. */
+function readInsets(): Insets {
+  const style = getComputedStyle(document.documentElement)
+  const read = (side: string) => parseFloat(style.getPropertyValue(`--inset-${side}`)) || 0
+  return { top: read('top'), right: read('right'), bottom: read('bottom'), left: read('left') }
+}
 
 /** Connects the desk calendar, which knows nothing about React, to the app. */
 export default function Calendar3D(props: Props) {
@@ -66,10 +73,7 @@ export default function Calendar3D(props: Props) {
       return
     }
 
-    const resize = () => {
-      const insetTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset-top')) || 0
-      created.resize(window.innerWidth, window.innerHeight, insetTop)
-    }
+    const resize = () => created.resize(window.innerWidth, window.innerHeight, readInsets())
     resize()
     window.addEventListener('resize', resize)
     setCalendar(created)
