@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { firstDay, type IsoDate, type Month } from '../calendar/dates.ts'
+import { firstDay, monthOf, type IsoDate, type Month } from '../calendar/dates.ts'
 import type { MonthPage } from '../calendar/monthPage.ts'
 import { cellOf, PIXELS_PER_UNIT, targetAt, type Box, type PageFormat, type Target } from './format.ts'
 import { PageTextures } from './pageTextures.ts'
@@ -10,8 +10,12 @@ export interface DeskCalendarOptions {
   format: PageFormat
   month: Month
   today: IsoDate
+  /** The color of the wall and the desk, which also tints the shadows. */
+  background: string
   /** Turns pages without an animation and keeps the camera still. */
   reducedMotion: boolean
+  /** Called when a page begins to turn. Without an animation the duration is 0. */
+  onPageTurn(duration: number): void
 }
 
 /** How far the front and the back of the stand lean, in radians. */
@@ -25,6 +29,13 @@ const INTRO_MS = 1700
 
 /** The first thing to see is a page that turns, so nobody has to be told that they do. */
 const FIRST_TURN_MS = 750
+
+/** While a day is open, the calendar comes this much closer and leans this far towards the day. */
+const CLOSE_UP = 1.17
+const LEAN_TO_DAY = 0.3
+
+/** Pixels at the upper edge that belong to the menu. A calendar that comes closer stays below it. */
+const MENU_HEIGHT = 74
 
 /** The corner of the front page is always rolled up a little, and more under the pointer. */
 const CURL_AT_REST = 0.3
@@ -50,12 +61,17 @@ export class DeskCalendar {
   private readonly textures: PageTextures
   private readonly format: PageFormat
   private readonly reducedMotion: boolean
+  private readonly onPageTurn: (duration: number) => void
 
   private readonly sheets: Sheet[]
   /** Where the front page would be if it were flat. Used to find what the pointer is on. */
   private readonly pagePlane: THREE.Mesh
   private readonly hoverMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private readonly selectionMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  private readonly shadow = new THREE.ShadowMaterial({ opacity: 0.34 })
+  private readonly sky = new THREE.HemisphereLight('#ffffff', '#ffffff', 1.55)
+  /** The upper end of the rings, the highest point of the calendar. */
+  private readonly top = new THREE.Vector3()
 
   private size = { width: 1, height: 1 }
 
@@ -71,6 +87,8 @@ export class DeskCalendar {
   private sway = { x: 0, y: 0 }
   private curl = 0
   private panel = { width: 0, target: 0 }
+  /** How close the calendar has come, from 0 to 1, and where the open day is, from -0.5 (left) to 0.5 (right). */
+  private closeUp = { amount: 0, day: 0 }
 
   private startedAt: number | null = null
   private age = 0
@@ -78,9 +96,10 @@ export class DeskCalendar {
   private request = 0
 
   /** Throws if the browser cannot draw in three dimensions. */
-  constructor(container: HTMLElement, { format, month, today, reducedMotion }: DeskCalendarOptions) {
+  constructor(container: HTMLElement, { format, month, today, background, reducedMotion, onPageTurn }: DeskCalendarOptions) {
     this.format = format
     this.reducedMotion = reducedMotion
+    this.onPageTurn = onPageTurn
     this.target = month
     this.position = reducedMotion ? month : month - 1
 
@@ -95,7 +114,9 @@ export class DeskCalendar {
 
     const paper = { width: format.width / PIXELS_PER_UNIT, height: format.height / PIXELS_PER_UNIT }
     const root = this.addStand(paper)
+    this.top.copy(root.position).add(new THREE.Vector3(paper.width / 2, RING_CENTRE.y + RING_RADIUS, 0))
     this.addLights(paper)
+    this.setBackground(background)
 
     // When a page has gone over the rings it hangs down at the back, which leans the other way.
     const fullTurn = 2 * Math.PI - 2 * LEAN
@@ -128,12 +149,20 @@ export class DeskCalendar {
     this.invalidate()
   }
 
+  /** The shadow is a deeper shade of the background, and a desk that is not too dark throws some of its color back. */
+  setBackground(color: string) {
+    const { h, s, l } = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace)
+    this.shadow.color.setHSL(h, Math.min(1, s * 1.25), l / 3, THREE.SRGBColorSpace)
+    this.sky.groundColor.setHSL(h, s, Math.max(0.72, lerp(l, 1, 1 / 3)), THREE.SRGBColorSpace)
+    this.invalidate()
+  }
+
   turnTo(month: Month) {
     this.target = month
     this.invalidate()
   }
 
-  /** Marks a day on the page, or nothing. */
+  /** Marks a day on the page and brings the calendar closer, or lets it go back to its place. */
   select(date: IsoDate | null) {
     this.selected = date
     this.invalidate()
@@ -216,8 +245,12 @@ export class DeskCalendar {
   /** Turns one page at a time until the wanted month is in front. Returns whether there is more to do. */
   private advanceTurn(time: number) {
     if (this.reducedMotion || Math.abs(this.target - this.position) > 12) {
-      this.pagesAreStale ||= this.position !== this.target
-      this.position = this.target
+      if (this.position !== this.target) {
+        this.position = this.target
+        this.pagesAreStale = true
+        this.onPageTurn(0)
+      }
+
       this.turn = null
       return false
     }
@@ -230,6 +263,7 @@ export class DeskCalendar {
         start: time,
         duration: Math.abs(distance) > 1 ? FAST_TURN_MS : TURN_MS,
       }
+      this.onPageTurn(this.turn.duration)
     }
 
     if (this.turn) {
@@ -250,20 +284,33 @@ export class DeskCalendar {
   /** Lets everything that follows the pointer or the panel come to rest. Returns whether it still moves. */
   private settle(seconds: number) {
     const curl = this.hovered.kind === 'next' && !this.turn ? 1 : 0
-    const before = [this.curl, this.sway.x, this.sway.y, this.panel.width]
+    const amount = this.selected ? 1 : 0
+    // On the way back the calendar keeps leaning to where the day was.
+    const day = this.selected ? this.columnOf(this.selected) : this.closeUp.day
+    const values = () => [this.curl, this.sway.x, this.sway.y, this.panel.width, this.closeUp.amount, this.closeUp.day]
+    const before = values()
 
     if (this.reducedMotion) {
       this.curl = curl
       this.panel.width = this.panel.target
+      this.closeUp = { amount, day }
     } else {
       this.curl = approach(this.curl, curl, 10, seconds)
       this.sway.x = approach(this.sway.x, this.pointer.x, 4, seconds)
       this.sway.y = approach(this.sway.y, this.pointer.y, 4, seconds)
       this.panel.width = approach(this.panel.width / 1000, this.panel.target / 1000, 5.5, seconds) * 1000
+      this.closeUp.amount = approach(this.closeUp.amount, amount, 5.5, seconds)
+      this.closeUp.day = approach(this.closeUp.day, day, 5.5, seconds)
     }
 
     this.pagesAreStale ||= this.curl !== before[0]
-    return [this.curl, this.sway.x, this.sway.y, this.panel.width].some((value, i) => value !== before[i])
+    return values().some((value, i) => value !== before[i])
+  }
+
+  /** Where the weekday of a date stands on the page, from -0.5 (left) to 0.5 (right). */
+  private columnOf(date: IsoDate) {
+    const { x, width } = cellOf(this.format, date, monthOf(date))
+    return (x + width / 2) / this.format.width - 0.5
   }
 
   private bendPages() {
@@ -329,11 +376,14 @@ export class DeskCalendar {
     const halfView = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     const fitHeight = (paper.height * (isPhone ? 1.32 : isTall ? 1.4 : 1.6)) / 2 / halfView
     const fitWidth = (paper.width * (isTall ? 1.19 : lerp(1.2, 1.14, clamp01(panel / 420)))) / 2 / halfView / ((width - panel) / height)
-    const distance = Math.max(fitHeight, fitWidth) * (1 + intro * 0.5)
+    const { amount, day } = this.closeUp
+    const distance = (Math.max(fitHeight, fitWidth) * (1 + intro * 0.5)) / lerp(1, CLOSE_UP, amount)
 
     // Phones have their menu at the bottom, so the calendar stands a little higher there.
-    const up = isPhone ? 0.05 : isTall ? 0.022 : 0.04
-    this.camera.setViewOffset(width, height, panel / 2, height * up, width, height)
+    const up = height * (isPhone ? 0.05 : isTall ? 0.022 : 0.04)
+    const paperWidth = (paper.width / 2 / halfView / distance) * height
+    const right = panel / 2 + paperWidth * day * LEAN_TO_DAY * amount
+    this.camera.setViewOffset(width, height, right, up, width, height)
 
     const yaw = (isTall ? 0.05 : 0.09) + this.sway.x * 0.1 + intro * 0.9
     const pitch = 0.33 - this.sway.y * 0.05 + intro * 0.12
@@ -343,6 +393,16 @@ export class DeskCalendar {
       .multiplyScalar(distance)
       .add(centre)
     this.camera.lookAt(centre)
+    this.camera.updateMatrixWorld()
+
+    // Coming closer, the calendar grows downwards and not into the menu.
+    const corners = [-1, 1].map((side) => this.top.clone().setX(this.top.x * side).project(this.camera).y)
+    const top = ((1 - Math.max(...corners)) / 2) * height
+    const down = Math.max(0, MENU_HEIGHT - top) * amount
+
+    if (down > 0) {
+      this.camera.setViewOffset(width, height, right, up - down, width, height)
+    }
   }
 
   /** The red cardboard stand. Returns the group that carries the pages; its origin is where the holes are. */
@@ -408,7 +468,7 @@ export class DeskCalendar {
   }
 
   private addLights(paper: { width: number; height: number }) {
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ color: '#0d3f63', opacity: 0.34 }))
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), this.shadow)
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
 
@@ -424,7 +484,7 @@ export class DeskCalendar {
     const reach = Math.max(paper.width, paper.height) + 0.1
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 14 })
 
-    this.scene.add(floor, sun, sun.target, new THREE.HemisphereLight('#ffffff', '#9fd0e8', 1.55))
+    this.scene.add(floor, sun, sun.target, this.sky)
   }
 }
 

@@ -1,5 +1,6 @@
 .bar {
   position: fixed;
+  z-index: 1;
   top: 18px;
   left: 24px;
   display: flex;
@@ -9,6 +10,7 @@
 
 .bar strong {
   margin-right: 12px;
+  color: var(--on-background);
   font-size: 23px;
   font-weight: 800;
   font-stretch: 125%;
@@ -19,12 +21,20 @@
   gap: 9px;
 }
 
+/* What stands directly on the background needs a ring that can be seen on dark colors too. */
+.bar > button:focus-visible,
+.bar nav button:focus-visible,
+.bar summary:focus-visible,
+.bottom-line button:focus-visible {
+  outline-color: var(--on-background);
+}
+
 .button.is-white {
   background: #fff;
 }
 
 .button.is-white:hover {
-  background: #e9f3f7;
+  background: #eceeef;
 }
 
 .bottom-line {
@@ -44,6 +54,7 @@
 
 .bottom-line p {
   margin: 0;
+  color: var(--on-background);
   font-size: 17px;
   font-weight: 600;
   text-wrap: balance;
@@ -59,7 +70,7 @@
 
 .notice {
   position: fixed;
-  z-index: 2;
+  z-index: 3;
   top: 78px;
   left: 24px;
   max-width: min(420px, calc(100vw - 48px));
@@ -105,11 +116,24 @@
     padding: 14px 6px;
   }
 
-  .bar nav ~ .today {
+  .bar nav button:focus-visible {
+    outline-color: var(--ink);
+  }
+
+  .bar .today {
+    order: -1;
     margin-left: auto;
   }
 
-  .bar .button.is-white:not(.today) {
+  .bar strong {
+    order: -2;
+  }
+
+  .bar strong + .appearance {
+    margin-left: auto;
+  }
+
+  .bar nav .button.is-white {
     background: #17181c0f;
   }
 

@@ -4,7 +4,7 @@
 
 Gününü planlayan bir web takvimi. Derslerini ve toplantılarını girersin, yapman gereken işlerin süresini ve son gününü yazarsın, DayWell de bu işleri boş saatlerine yerleştirir. Araya yeni bir şey girerse önce yeni planı gösterir, sen onaylamadan hiçbir işi taşımaz.
 
-**[DayWell'i tarayıcıda aç](https://daywell-py5k.onrender.com)** ve "Üye olmadan dene"ye bas. Ücretsiz sunucuda durduğu için, bir süredir kimse girmediyse ilk açılış yaklaşık bir dakika sürer.
+**[DayWell'i tarayıcıda aç](https://daywell-py5k.onrender.com)** ve "Üye olmadan dene"ye bas. Ücretsiz sunucuda durduğu için, bir süredir kimse girmediyse ilk açılış 20 saniye ile bir dakika arası sürer.
 
 ![Masa takviminin yaprağı döner, deneme takvimi açılır, saat 14:00 için bir toplantı eklenir ve DayWell'in önerdiği yeni plan onaylanır](docs/images/daywell.webp)
 
@@ -31,7 +31,7 @@ docker compose up --build
 - **Tekrarlayan etkinlikler.** Günlük, haftalık, aylık ve yıllık. Tek bir gün, diğerlerine dokunmadan değiştirilebilir ya da silinebilir.
 - **E-posta hatırlatmaları.** Etkinlikten 5 dakika ile 7 gün öncesi arasında.
 - **Hesap.** Üyelik, e-posta onayı, şifre yenileme ve hesabı silme. Üye olmadan açılan deneme takvimi bir gün sonra silinir.
-- **Masa takvimi.** Yaprağı köşesinden çevrilen üç boyutlu bir takvim. Üç boyutlu çizim yapamayan tarayıcıda yerini düz bir takvim alır. Klavyeyle ve telefonda da kullanılır.
+- **Masa takvimi.** Yaprağı köşesinden çevrilen üç boyutlu bir takvim. Yaprak dönerken kâğıt sesi duyulur, bir güne tıklayınca takvim yaklaşır. Arka planın rengi ve ses "Görünüm" düğmesinden değişir. Üç boyutlu çizim yapamayan tarayıcıda yerini düz bir takvim alır. Klavyeyle ve telefonda da kullanılır.
 
 ## Kodda nereye bakmalı
 
@@ -103,12 +103,12 @@ Uygulama tek bir Docker imajıdır, her yerde çalışır. Ücretsiz bir kurulum
 
 Bundan sonra `main` dalındaki her değişiklik, testleri geçerse kendiliğinden yayına girer.
 
-Ücretsiz sunucu 15 dakika boyunca kimse girmezse uyur. Sonraki ilk açılış yaklaşık bir dakika sürer, sunucu uyurken zamanı gelen hatırlatmalar da gecikir.
+Ücretsiz sunucu 15 dakika boyunca kimse girmezse uyur. Sonraki ilk açılış 20 saniye ile bir dakika arası sürer, sunucu uyurken zamanı gelen hatırlatmalar da gecikir.
 
 ## In English
 
-DayWell is a web calendar that plans your day. You enter fixed events and tasks with a duration and a deadline, and it places the tasks into your free time. When something new gets in the way, it shows what would move and waits for your approval. The backend is C# (ASP.NET Core 10, EF Core, PostgreSQL), the frontend is React with a 3D desk calendar drawn in three.js. Code and comments are in English, the interface is in Turkish. Open the [live app](https://daywell-py5k.onrender.com) and click "Üye olmadan dene" to try it without an account; the free server may need about a minute to wake up. To run it yourself, use `docker compose up --build` and open <http://localhost:8080>.
+DayWell is a web calendar that plans your day. You enter fixed events and tasks with a duration and a deadline, and it places the tasks into your free time. When something new gets in the way, it shows what would move and waits for your approval. The backend is C# (ASP.NET Core 10, EF Core, PostgreSQL), the frontend is React with a 3D desk calendar drawn in three.js. Code and comments are in English, the interface is in Turkish. Open the [live app](https://daywell-py5k.onrender.com) and click "Üye olmadan dene" to try it without an account; the free server may need 20 to 60 seconds to wake up. To run it yourself, use `docker compose up --build` and open <http://localhost:8080>.
 
 ## Haklar
 
-© 2026 Eda Pekdurlan. Tüm hakları saklıdır. Kod okunması için burada; izinsiz kopyalanamaz, değiştirilemez, yayınlanamaz ve ticari olarak kullanılamaz. Ayrıntısı [LICENSE](LICENSE) dosyasında. Kullanılan paketler kendi lisanslarına tabidir, arayüzdekilerin listesi çalışan uygulamada `/licenses.md` adresinde.
+© 2026 Eda Pekdurlan. Tüm hakları saklıdır. Kod okunması için burada; izinsiz kopyalanamaz, değiştirilemez, yayınlanamaz ve ticari olarak kullanılamaz. Ayrıntısı [LICENSE](LICENSE) dosyasında. Kullanılan paketler kendi lisanslarına tabidir, arayüzdekilerin listesi çalışan uygulamada `/licenses.md` adresinde. Sayfa sesleri, Voltiment555'in serbestçe kullanılabilen (CC0) [Book Flip Sounds](https://opengameart.org/content/book-flip-sounds) kayıtlarından kesildi.

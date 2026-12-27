@@ -1,11 +1,12 @@
 .panel {
   position: fixed;
+  z-index: 2;
   top: 0;
   right: 0;
   bottom: 0;
   width: 420px;
   background: var(--paper);
-  box-shadow: -16px 0 44px #0d3f6347;
+  box-shadow: -16px 0 44px #17181c3d;
   transform: translateX(104%);
   visibility: hidden;
   transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.55s;

@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCalendar, useSession } from './api/queries.ts'
+import { Appearance } from './appearance/Appearance.tsx'
+import { usePreferences } from './appearance/preferences.ts'
 import { BottomLine } from './BottomLine.tsx'
 import { browserTimeZone, firstDay, monthOf, type IsoDate } from './calendar/dates.ts'
 import { MonthGrid } from './calendar/MonthGrid.tsx'
@@ -7,6 +9,7 @@ import { monthPage } from './calendar/monthPage.ts'
 import { suggestedStart } from './events/eventDraft.ts'
 import { useNavigation, type View } from './navigation.ts'
 import { PanelContent } from './PanelContent.tsx'
+import { playPageTurn } from './sound/pageSound.ts'
 import { useNotice } from './ui/notices.ts'
 import { useMedia } from './ui/useMedia.ts'
 import { useNow } from './ui/useNow.ts'
@@ -23,6 +26,7 @@ export function App({ initialView }: { initialView: View | null }) {
   const user = session?.user ?? null
   const now = useNow(user?.timeZone ?? browserTimeZone())
   const thisMonth = monthOf(now.date)
+  const { background } = usePreferences()
 
   const [month, setMonth] = useState(initialView?.name === 'day' ? monthOf(initialView.date) : thisMonth)
   const [focusedDay, setFocusedDay] = useState<IsoDate | null>(null)
@@ -37,7 +41,17 @@ export function App({ initialView }: { initialView: View | null }) {
   const isPhone = useMedia('(max-width: 700px), (max-height: 500px)')
   const panelWidth = isOpen && !isPhone ? PANEL_WIDTH : 0
 
-  const turn = (by: number) => setMonth((current) => current + by)
+  const playTurn = (duration: number) => void playPageTurn(duration)
+
+  function turn(by: number) {
+    setMonth((current) => current + by)
+
+    // The 3D calendar says itself when a page begins to turn.
+    if (!has3D) {
+      playTurn(0)
+    }
+  }
+
   const openDay = (date: IsoDate) => navigation.show({ name: 'day', date })
   useKeys({ onBack: isOpen ? navigation.back : null, onTurn: turn })
 
@@ -58,8 +72,10 @@ export function App({ initialView }: { initialView: View | null }) {
               selected={day}
               focused={focusedDay}
               panelWidth={panelWidth}
+              background={background}
               onOpenDay={openDay}
               onTurn={turn}
+              onPageTurn={playTurn}
               onUnavailable={() => setHas3D(false)}
             />
           </Suspense>
@@ -76,6 +92,7 @@ export function App({ initialView }: { initialView: View | null }) {
             <button type="button" className="button is-white" onClick={() => navigation.show({ name: 'settings' })}>Ayarlar</button>
           </nav>
         )}
+        <Appearance />
         {month !== thisMonth && <button type="button" className="button is-white today" onClick={() => setMonth(thisMonth)}>Bugüne dön</button>}
       </header>
 

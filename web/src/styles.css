@@ -1,4 +1,24 @@
+/* Registered as a color, so that a change can fade. */
+@property --background-light {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a9daee;
+}
+
+@property --background {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #74bbdc;
+}
+
+@property --background-dark {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #4a9ac6;
+}
+
 :root {
+  --on-background: #17181c;
   --ink: #17181c;
   --paper: #fdfdfb;
   --red: #c92f27;
@@ -11,6 +31,7 @@
 
   color: var(--ink);
   font: 500 15px/1.4 'Archivo Variable', 'Segoe UI', sans-serif;
+  transition: --background-light 0.4s, --background 0.4s, --background-dark 0.4s;
 }
 
 * {
@@ -22,7 +43,7 @@ body {
   height: 100dvh;
   margin: 0;
   overflow: hidden;
-  background: radial-gradient(115% 95% at 46% 40%, #a9daee 0%, #74bbdc 52%, #4a9ac6 100%) fixed;
+  background: radial-gradient(115% 95% at 46% 40%, var(--background-light) 0%, var(--background) 52%, var(--background-dark) 100%) fixed;
 }
 
 button {

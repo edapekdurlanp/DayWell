@@ -164,4 +164,4 @@ erDiagram
 
 ## Yayın
 
-Ücretsiz kurulum: uygulama Render'da, veritabanı Neon'da. Render'ın kendi ücretsiz PostgreSQL'i 30 gün sonra silindiği için kullanılmadı. Ücretsiz sunucu 15 dakika ziyaretçi gelmezse uyur; ilk açılış yaklaşık bir dakika sürer ve uyurken zamanı gelen hatırlatma, sunucu uyanınca etkinlik henüz başlamadıysa gönderilir.
+Ücretsiz kurulum: uygulama Render'da, veritabanı Neon'da. Render'ın kendi ücretsiz PostgreSQL'i 30 gün sonra silindiği için kullanılmadı. Ücretsiz sunucu 15 dakika ziyaretçi gelmezse uyur; ilk açılış 20 saniye ile bir dakika arası sürer ve uyurken zamanı gelen hatırlatma, sunucu uyanınca etkinlik henüz başlamadıysa gönderilir.

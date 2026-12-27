@@ -15,8 +15,11 @@ interface Props {
   focused: IsoDate | null
   /** Pixels at the right edge that a panel covers. */
   panelWidth: number
+  background: string
   onOpenDay(date: IsoDate): void
   onTurn(by: number): void
+  /** Called when a page begins to turn, with the time it takes in milliseconds. */
+  onPageTurn(duration: number): void
   /** Called if this browser cannot draw in three dimensions. */
   onUnavailable(): void
 }
@@ -26,7 +29,7 @@ const SWIPE = 50
 
 /** Connects the desk calendar, which knows nothing about React, to the app. */
 export default function Calendar3D(props: Props) {
-  const { month, pages, today, selected, focused, panelWidth, onOpenDay, onTurn } = props
+  const { month, pages, today, selected, focused, panelWidth, background, onOpenDay, onTurn, onPageTurn } = props
   const container = useRef<HTMLDivElement>(null)
   const touchStart = useRef<number | null>(null)
   const [format, setFormat] = useState<PageFormat>()
@@ -35,7 +38,7 @@ export default function Calendar3D(props: Props) {
   const create = useEffectEvent((element: HTMLElement, used: PageFormat) => {
     try {
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-      return new DeskCalendar(element, { format: used, month, today, reducedMotion })
+      return new DeskCalendar(element, { format: used, month, today, background, reducedMotion, onPageTurn })
     } catch {
       props.onUnavailable()
       return null
@@ -80,6 +83,7 @@ export default function Calendar3D(props: Props) {
   useEffect(() => calendar?.turnTo(month), [calendar, month])
   useEffect(() => calendar?.select(selected), [calendar, selected])
   useEffect(() => calendar?.setPanelWidth(panelWidth), [calendar, panelWidth])
+  useEffect(() => calendar?.setBackground(background), [calendar, background])
   useEffect(() => calendar?.highlight(focused ? { kind: 'day', date: focused } : null), [calendar, focused])
 
   function move(event: PointerEvent<HTMLElement>) {
