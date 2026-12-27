@@ -13,3 +13,7 @@ indent_size = 4
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_style_var_when_type_is_apparent = true
 dotnet_sort_system_directives_first = true
+
+# Written by dotnet ef
+[src/DayWell.Api/Data/Migrations/*.cs]
+generated_code = true

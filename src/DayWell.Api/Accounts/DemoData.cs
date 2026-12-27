@@ -21,13 +21,21 @@ internal static class DemoData
         void Once(string title, int day, double from, double to, int? reminder = null) =>
             db.Events.Add(new CalendarEvent
             {
-                UserId = calendar.UserId, Title = title, Start = At(day, from), End = At(day, to), ReminderMinutes = reminder,
+                UserId = calendar.UserId,
+                Title = title,
+                Start = At(day, from),
+                End = At(day, to),
+                ReminderMinutes = reminder,
             });
 
         void EveryWeek(string title, int day, double from, double to) =>
             db.Events.Add(new CalendarEvent
             {
-                UserId = calendar.UserId, Title = title, Start = At(day - 35, from), End = At(day - 35, to), Frequency = Frequency.Weekly,
+                UserId = calendar.UserId,
+                Title = title,
+                Start = At(day - 35, from),
+                End = At(day - 35, to),
+                Frequency = Frequency.Weekly,
             });
 
         void Task(string title, int deadline, Priority priority, params (int Day, double From, double To)[] blocks)

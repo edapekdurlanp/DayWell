@@ -130,7 +130,12 @@ public sealed class ReminderTests(DayWellApp app) : ApiTest(app), IAsyncLifetime
 
         await user.SendAsync(HttpMethod.Put, "/api/settings", new
         {
-            timeZone = "Europe/London", dayStart = "09:00", dayEnd = "22:00", breakStart = (string?)null, breakEnd = (string?)null, planDays = new[] { 1 },
+            timeZone = "Europe/London",
+            dayStart = "09:00",
+            dayEnd = "22:00",
+            breakStart = (string?)null,
+            breakEnd = (string?)null,
+            planDays = new[] { 1 },
         });
 
         // Nine o'clock in London is noon in Istanbul.

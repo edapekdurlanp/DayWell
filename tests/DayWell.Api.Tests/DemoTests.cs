@@ -32,7 +32,9 @@ public sealed class DemoTests(DayWellApp app) : ApiTest(app)
 
         await guest.SendAsync(HttpMethod.Post, "/api/events", new
         {
-            title = "Toplantı", start = $"{tomorrow:yyyy-MM-dd}T14:00", end = $"{tomorrow:yyyy-MM-dd}T15:00",
+            title = "Toplantı",
+            start = $"{tomorrow:yyyy-MM-dd}T14:00",
+            end = $"{tomorrow:yyyy-MM-dd}T15:00",
         });
 
         Assert.Equal([$"Rapor 60 min: {tomorrow:dd} 14:00 -> {tomorrow:dd} 18:00"], (await guest.ProposalAsync())!.Moves);
