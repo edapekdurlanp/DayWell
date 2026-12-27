@@ -2,9 +2,9 @@
 
 ## Amaç
 
-DayWell gününü planlayan bir web takvimi. Sabit etkinliklerini (ders, toplantı) ve yapman gereken işleri (süre ve son gün) girersin, DayWell işleri boş saatlerine yerleştirir. Sonradan araya bir şey girerse yeni bir plan önerir ve uygulamadan önce sana sorar.
+DayWell gününü planlayan bir takvim. Sabit etkinliklerini (ders, toplantı) ve yapman gereken işleri (süre ve son gün) girersin, DayWell işleri boş saatlerine yerleştirir. Sonradan araya bir şey girerse yeni bir plan önerir ve uygulamadan önce sana sorar.
 
-Proje backend ağırlıklı: işin zor kısmı planlama kuralları, tekrarlayan etkinlikler, eş zamanlı değişiklikler ve hatırlatmalar. Arayüz sade tutuldu, açılışta üç boyutlu bir masa takvimi var.
+Proje backend ağırlıklı: işin zor kısmı planlama kuralları, tekrarlayan etkinlikler, eş zamanlı değişiklikler, cihazlar arası eşitleme ve hatırlatmalar. Arayüz sade tutuldu, açılışta üç boyutlu bir masa takvimi var.
 
 ## Kapsam
 
@@ -14,8 +14,9 @@ Proje backend ağırlıklı: işin zor kısmı planlama kuralları, tekrarlayan 
 | Üye olmadan deneme hesabı | Google Takvim eşitlemesi |
 | Tek seferlik ve tekrarlayan etkinlikler | Tüm gün süren etkinlik |
 | Tekrarın tek gününü değiştirme veya silme | "Bu ve sonrakiler" düzenlemesi |
-| İşleri otomatik yerleştirme ve yeniden planlama | Telefon uygulaması |
+| İşleri otomatik yerleştirme ve yeniden planlama | App Store'daki bir iPhone uygulaması |
 | E-posta hatırlatmaları | Anlık bildirim |
+| İnternetsiz çalışan uygulamalar ve eşitleme | Kendini güncelleyen uygulamalar |
 
 ## Planlama kuralları
 
@@ -68,6 +69,22 @@ Her etkinliğin yalnızca **sıradaki** hatırlatması `event_reminders` tablosu
 
 **Gecikme.** Hatırlatma yine de gecikirse, etkinlik başlamadıysa gider, başladıysa gitmez. Bu yüzden bir hatırlatma en geç etkinlikten 5 dakika öncesine kurulabilir.
 
+## İnternetsiz çalışmak
+
+Uygulamada takvim cihazın kendisinde durur. Üyelik gerekmez, internet yokken de iş eklenir ve planlanır.
+
+**Tek takvim kodu.** `DayWell.Core` bir takvimin yapabildiği her şeyi bilir: istekleri denetler, planı yeniler, öneri çıkarır. Veritabanını ve ağı tanımaz. Sunucu onu olduğu gibi kullanır. Uygulamalar aynı kodu, .NET'in WebAssembly çıktısı olarak sayfanın yanında çalıştırır. İkinci bir planlayıcı yazılsaydı iki plan zamanla birbirinden ayrılırdı.
+
+**İşlem göndermek.** Uygulama sunucuya takvimin son halini değil, yapılan işlemleri gönderir: "14:00'e etkinlik ekle", "bu iş bitti". Sunucu bunları kendi takviminde sırayla yeniden yapar ve takvimin son halini geri verir. Bu arada başka bir cihaz bir şey değiştirdiyse iki tarafın değişikliği de yaşar. Artık yapılamayan bir işlem, örneğin silinmiş bir işi bitirmek, atlanır ve kullanıcıya söylenir.
+
+**Yarıda kalan istek.** Her işlemin artan bir numarası var, sunucu da her cihazdan aldığı son numarayı saklar. Cevabı kaybolan istek yeniden gelirse eski numaralar atlanır, hiçbir şey iki kez yapılmaz.
+
+**Kopyalanan cihaz.** Yeni bir telefon eskisinin yedeğinden kurulursa ikisi de aynı kimliği taşır ve birbirinin numaralarını bozar. Sunucu, uygulamanın bildiği son numara kendi bildiğinden farklıysa bunu anlar ve o uygulamadan yeniden giriş ister.
+
+**Çakışan öneri.** Bağlantı yokken onaylanan bir öneri, bağlantı gelince sunucuda hâlâ geçerliyse uygulanır, değilse yukarıdaki gibi atlanır. Kullanıcının görmediği bir plan burada da uygulanmaz.
+
+**Kaydedilen dosya.** Uygulamalar kendini güncellemez, bu yüzden eski bir sürümün kaydettiği takvimi yenisi hep açabilmelidir. Depoda 1.1 sürümünün kaydettiği bir takvim durur ve bir test onu her seferinde yeniden açar.
+
 ## Veri modeli
 
 ```mermaid
@@ -76,6 +93,7 @@ erDiagram
     users ||--o{ events : "etkinlikler"
     users ||--o{ tasks : "işler"
     users ||--o| plan_proposals : "en fazla bir öneri"
+    users ||--o{ devices : "giriş yapılan uygulamalar"
     events ||--o{ event_exceptions : "değişen günler"
     events ||--o| event_reminders : "sıradaki hatırlatma"
     tasks ||--o{ plan_blocks : "ayrılan saatler"
@@ -86,6 +104,7 @@ erDiagram
         time day_start
         time day_end
         int plan_days
+        bigint version
     }
     events {
         uuid id PK
@@ -128,13 +147,22 @@ erDiagram
         jsonb blocks
         jsonb previous
     }
+    devices {
+        uuid id PK
+        bytea token_hash
+        timestamptz last_used_at
+        bigint last_operation
+    }
 ```
 
 Önerinin içindeki listeler hep bütün olarak yazılıp okunur, bu yüzden ayrı tablolar yerine `jsonb` olarak durur. Kullanıcı silinince ona ait her şey veritabanının silme kuralıyla birlikte gider.
 
 ## Mimari
 
-- Arayüz ve API tek konteynerde, aynı adresten sunulur. Çerez `SameSite=Strict` kalabilir, CORS ayarı gerekmez.
+- Arayüz ve API tek konteynerde, aynı adresten sunulur. Bu yüzden sitenin çerezi `SameSite=Strict` kalabilir.
+- Arayüzün tek bir kaynak kodu var. Sitede istekler sunucuya gider, uygulamada cihazdaki takvime. İkisi aynı istekleri anladığı için ekranlar aradaki farkı bilmez.
+- Cihazdaki takvim ayrı bir iş parçacığında (Web Worker) çalışır, böylece hesap yaparken üç boyutlu takvim takılmaz. Kayıt IndexedDB'de durur.
+- Kurulan uygulamalar [Tauri](https://tauri.app) ile yapılır: sayfa dosyanın içindedir ve sistemin kendi web görünümünde açılır. Aynı sayfa sitede `/app/` adresinde de durur. Oradaki küçük bir servis betiği (service worker) sayfayı saklar, bu yüzden iPhone'da ana ekrana eklenince internetsiz açılır.
 - Oturum çerezini şifreleyen anahtarlar da PostgreSQL'de durur. Yoksa her yeni sürümde herkesin oturumu kapanırdı.
 - Hatalar `ProblemDetails` biçiminde ve sabit bir `code` alanıyla döner, Türkçe metni arayüz seçer.
 - E-posta yerelde SMTP ile gider. Ücretsiz sunucularda SMTP portları kapalı olduğu için canlıda bir Google hesabında çalışan küçük bir betiğe HTTPS ile verilir, betik onu Gmail'den gönderir. İkisi de aynı arayüzün (`IMailer`) arkasındadır. Hazır posta servisleri kendi alan adını şart koştuğu için seçilmedi.
@@ -146,6 +174,9 @@ erDiagram
 - Ziyaretçinin adresi, Render'ın önündeki Cloudflare'in yazdığı `CF-Connecting-IP` başlığından okunur. `X-Forwarded-For` başlığını ziyaretçi de doldurabildiği için o kullanılmaz.
 - Şifre yenileme, adreste hesap olsun olmasın aynı cevabı verir. E-posta kuyruğa bırakılır, cevap onun gönderilmesini beklemez.
 - E-postalardaki bağlantılar isteğin `Host` başlığından değil ayardan üretilir. Sahte bir başlıkla başka siteye giden bağlantı üretilemez.
+- Uygulamalar çerez kullanmaz. Giriş yapınca rastgele üretilmiş bir anahtar alırlar, sunucu bunun yalnızca özetini (SHA-256) saklar. Şifre yenilenince ya da uygulama 180 gün açılmayınca anahtar geçersiz olur.
+- CORS yalnızca uygulamaların kendi sayfa adreslerine açıktır ve çerezli isteklere izin vermez.
+- Android takvimi ancak uçtan uca şifreli bir yedeğe ya da doğrudan yeni bir telefona kopyalar.
 - E-posta betiği yalnızca sunucunun bildiği bir şifreyle çalışır. Şifre betiğin kendi ayarlarında ve sunucunun ortam değişkeninde durur, depoda değil.
 - İçerik güvenliği politikası (CSP) yalnızca sitenin kendi dosyalarını çalıştırır.
 
@@ -165,6 +196,21 @@ erDiagram
 | B. C# API + Flutter Web | Arayüzde tanıdık dil | Web'de ağır açılır, 3B için olgun kütüphane yok |
 | C. Rust API + React | Teknik olarak ilgi çekici | Türkiye'de ilan çok az, süre riski yüksek |
 
+Uygulamalar için:
+
+| Seçenek | Artısı | Eksisi |
+| --- | --- | --- |
+| **A. Tauri ve WebAssembly** (seçilen) | Sayfa da C# takvim kodu da olduğu gibi kullanılır, Windows'un kurulum dosyası 4 MB'tan küçük | Her sistemin web görünümü ayrı denenmeli |
+| B. Flutter veya .NET MAUI | Telefonda daha tanıdık bir his | Arayüz ve üç boyutlu takvim baştan yazılır, Flutter'da planlayıcı da |
+| C. Electron | Her bilgisayarda aynı tarayıcı | Telefon ve televizyonda çalışmaz, dosyalar çok daha büyük |
+| D. Yalnızca ana ekrana eklenen sayfa | Ek program gerekmez | Google TV'de tarayıcı yok, kurulum yolu çoğu kişiye yabancı |
+
+iPhone ve iPad için D kullanılıyor, çünkü gerçek bir iPhone uygulaması dağıtmak Apple'ın yılda 99 dolarlık üyeliğini ister.
+
 ## Yayın
 
 Ücretsiz kurulum: uygulama Render'da, veritabanı Neon'da. Render'ın kendi ücretsiz PostgreSQL'i 30 gün sonra silindiği için kullanılmadı. Ücretsiz sunucu 15 dakika ziyaretçi gelmezse uyur, sonraki ilk açılış 20 saniye ile bir dakika arası sürer. E-posta betiği kuruluysa sunucu hatırlatmalardan önce uyandırılır.
+
+**Uygulamalar.** Bir sürüm etiketi gönderilince GitHub her sistemin kurulum dosyasını derler. Sonra dosyaları temiz sistemlere kurar, sunucunun adresini kapatır ve uygulamayı bir insan gibi kullanır: bir iş ekler, uygulamayı kapatıp açar, işin durduğuna bakar. Windows, Linux ve Android'de bunu sayfanın içinden, Mac'te ekran okuyucuların kullandığı arayüzden, televizyonda yalnızca kumanda tuşlarıyla yapar. Hepsi geçerse dosyalar Releases sayfasında taslak olarak bekler.
+
+Android dosyası projenin kendi anahtarıyla imzalıdır. Windows ve Mac için ücretli sertifika alınmadı, bu yüzden ikisi de ilk kurulumda uyarır.
