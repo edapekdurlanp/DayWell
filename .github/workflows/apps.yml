@@ -18,6 +18,7 @@ concurrency:
 env:
   # The page is built only once, so every app gets the same one.
   WITH_FINISHED_PAGE: '{ "build": { "beforeBuildCommand": null } }'
+  SERVER: daywell-py5k.onrender.com
 
 jobs:
   page:
@@ -52,15 +53,12 @@ jobs:
         include:
           - system: windows
             runner: windows-latest
-            files: nsis/*.exe
           - system: macos
             runner: macos-latest
             arguments: --target universal-apple-darwin
-            files: dmg/*.dmg
           # The oldest system that has everything, because the app needs one that is at least as new.
           - system: linux
             runner: ubuntu-22.04
-            files: '*/*.{AppImage,deb,rpm}'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     defaults:
@@ -87,11 +85,13 @@ jobs:
           path: web/dist
       - run: npm ci
       - run: npx tauri build --config "$WITH_FINISHED_PAGE" ${{ matrix.arguments }}
+      # The names stay the same in every version, so links to them do too.
       - name: Collect the installers
         run: |
-          shopt -s globstar nullglob
           mkdir installers
-          cp src-tauri/target/**/release/bundle/${{ matrix.files }} installers
+          find src-tauri/target -path '*/release/bundle/*' -type f | grep -E '\.(exe|dmg|AppImage|deb|rpm)$' | while read -r file; do
+            cp "$file" "installers/DayWell-${{ matrix.system }}.${file##*.}"
+          done
           ls -l installers
       - uses: actions/upload-artifact@v7
         with:
@@ -128,8 +128,112 @@ jobs:
       - run: npm ci
       - name: Build
         run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" npx tauri android build --apk --target aarch64 armv7 --config "$WITH_FINISHED_PAGE"
-      - run: mkdir installers && cp src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk installers && ls -l installers
+      - name: Collect the installer
+        run: |
+          mkdir installers
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk installers/DayWell-android.apk
+          ls -l installers
       - uses: actions/upload-artifact@v7
         with:
           name: android
           path: app/installers
+
+  # From here on the finished apps are installed and used without a connection to the server.
+  try-windows:
+    needs: desktop
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: installers
+      - run: Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n0.0.0.0 $env:SERVER"
+      # The runner is an administrator, and for those Windows ignores the environment variable that the check uses.
+      - run: |
+          $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $policy -Force
+          New-ItemProperty $policy -Name daywell.exe -Value '--remote-debugging-port=9222'
+      - run: Start-Process -Wait installers\DayWell-windows.exe /S
+      - run: node app/test/try.mjs windows "$env:LOCALAPPDATA\DayWell\daywell.exe"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: seen-windows
+          path: '*.png'
+
+  try-linux:
+    needs: desktop
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            driver: webkit2gtk-driver
+          - runner: ubuntu-26.04
+            driver: webkitgtk-webdriver
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux
+          path: installers
+      - run: echo "0.0.0.0 $SERVER" | sudo tee -a /etc/hosts
+      - run: sudo apt-get update && sudo apt-get install --yes ./installers/DayWell-linux.deb ${{ matrix.driver }} xvfb
+      - run: xvfb-run --auto-servernum --server-args='-screen 0 1280x820x24' node app/test/try.mjs linux "$(which daywell)"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: seen-${{ matrix.runner }}
+          path: '*.png'
+
+  try-android:
+    needs: android
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: phone
+            system: google_apis
+            profile: pixel_7
+          - device: tv
+            system: android-tv
+            profile: tv_1080p
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: installers
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: ${{ matrix.system }}
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: node app/test/try.mjs android installers/DayWell-android.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: seen-${{ matrix.device }}
+          path: '*.png'

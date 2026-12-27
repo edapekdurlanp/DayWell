@@ -66,11 +66,16 @@ async function connectToDevTools() {
     })
   }
 
+  async function run(action, ...values) {
+    const expression = `(${action})(...${JSON.stringify(values)})`
+    return (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value
+  }
+
+  // On a slow computer it is still loading.
+  await until('the page to load', () => run(() => document.querySelector('.bar') !== null))
+
   return {
-    run: async (action, ...values) => {
-      const expression = `(${action})(...${JSON.stringify(values)})`
-      return (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value
-    },
+    run,
     picture: async () => (await send('Page.captureScreenshot', { format: 'png' })).data,
     disconnect: () => socket.close(),
   }
@@ -200,11 +205,12 @@ async function listTasks() {
 
 const { prepare, open } = platforms[platform]
 const cleanUp = await prepare?.()
+const title = `Rapor yaz ${new Date().toLocaleTimeString('tr')}`
 let app
 
 try {
   app = await open()
-  await app.run(addTask, 'Rapor yaz')
+  await app.run(addTask, title)
   writeFileSync(`${platform}-1.png`, await app.picture(), 'base64')
   await app.close()
 
@@ -212,8 +218,8 @@ try {
   const tasks = await app.run(listTasks)
   writeFileSync(`${platform}-2.png`, await app.picture(), 'base64')
 
-  if (tasks.join() !== 'Rapor yaz') {
-    throw new Error(`After a restart the tasks are: ${tasks.join() || 'none'}`)
+  if (!tasks.includes(title)) {
+    throw new Error(`"${title}" is gone after a restart. The tasks are: ${tasks.join(', ') || 'none'}`)
   }
 
   console.log('The app plans without a connection and remembers it.')
