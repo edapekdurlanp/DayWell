@@ -61,8 +61,11 @@ jobs:
           curl --fail --silent --show-error --cookie cookies http://localhost:8080/api/tasks | grep '"title":"Rapor"'
       - name: Look for the files that make the app work without a connection
         run: |
-          curl --fail --silent --show-error http://localhost:8080/app/service-worker.js | grep --only-matching '"/assets/[^"]*"' | tr --delete '"' > files
+          curl --fail --silent --show-error http://localhost:8080/app/service-worker.js | grep --only-matching '"/[^"]*": "sha256-[^"]*"' | tr --delete '":' > files
           grep 'dotnet.js' files
-          sed 's|^|http://localhost:8080|' files | xargs --max-args=1 curl --fail --silent --show-error --output /dev/null
+          grep '^/app/worker-' files
+          while read -r address hash; do
+            test "$hash" = "sha256-$(curl --fail --silent --show-error "http://localhost:8080$address" | openssl dgst -sha256 -binary | base64)"
+          done < files
       - if: failure()
         run: docker compose logs

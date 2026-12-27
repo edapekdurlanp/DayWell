@@ -8,7 +8,11 @@ export default defineConfig({
     // In production the API serves the web app. During development it is the other way round.
     proxy: { '/api': 'http://localhost:5114' },
   },
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    // Safari asks a service worker for the script of a worker only if it is in the folder the service worker looks after.
+    rolldownOptions: { output: { entryFileNames: 'app/[name]-[hash].js' } },
+  },
   build: {
     // The content security policy of the server allows no fonts from data: addresses.
     assetsInlineLimit: 0,

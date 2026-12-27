@@ -5,8 +5,10 @@ const PAGE = '/app/'
 const CACHE = `daywell-${VERSION}`
 
 self.addEventListener('install', (event) => {
-  // Everything or nothing: half an app would only be found out about without a connection.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([new Request(PAGE, { cache: 'reload' }), ...FILES])))
+  // Everything or nothing: half an app would only be found out about without a connection. The hashes are there because
+  // WebKit sometimes takes the first part of a file for all of it.
+  const files = Object.entries(FILES).map(([address, integrity]) => new Request(address, { integrity }))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([new Request(PAGE, { cache: 'reload' }), ...files])))
 })
 
 // A new version waits until the old one is closed everywhere, so a page never loses files that it still needs.
@@ -24,7 +26,7 @@ self.addEventListener('fetch', (event) => {
 
   if (mode === 'navigate') {
     event.respondWith(fromCache(PAGE, event.request))
-  } else if (pathname.startsWith('/assets/')) {
+  } else if (pathname in FILES) {
     event.respondWith(fromCache(pathname, event.request))
   }
 })

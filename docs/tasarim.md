@@ -162,7 +162,7 @@ erDiagram
 - Arayüz ve API tek konteynerde, aynı adresten sunulur. Bu yüzden sitenin çerezi `SameSite=Strict` kalabilir.
 - Arayüzün tek bir kaynak kodu var. Sitede istekler sunucuya gider, uygulamada cihazdaki takvime. İkisi aynı istekleri anladığı için ekranlar aradaki farkı bilmez.
 - Cihazdaki takvim ayrı bir iş parçacığında (Web Worker) çalışır, böylece hesap yaparken üç boyutlu takvim takılmaz. Kayıt IndexedDB'de durur.
-- Kurulan uygulamalar [Tauri](https://tauri.app) ile yapılır: sayfa dosyanın içindedir ve sistemin kendi web görünümünde açılır. Aynı sayfa sitede `/app/` adresinde de durur. Oradaki küçük bir servis betiği (service worker) sayfayı saklar, bu yüzden iPhone'da ana ekrana eklenince internetsiz açılır.
+- Kurulan uygulamalar [Tauri](https://tauri.app) ile yapılır: sayfa dosyanın içindedir ve sistemin kendi web görünümünde açılır. Aynı sayfa sitede `/app/` adresinde de durur. Oradaki küçük bir servis betiği (service worker) sayfayı saklar, bu yüzden iPhone'da ana ekrana eklenince internetsiz açılır. Betik her dosyayı içeriğinin özetiyle (SHA-256) karşılaştırarak saklar, çünkü yarım inmiş tek bir dosya uygulamayı bir daha açılmaz yapardı.
 - Oturum çerezini şifreleyen anahtarlar da PostgreSQL'de durur. Yoksa her yeni sürümde herkesin oturumu kapanırdı.
 - Hatalar `ProblemDetails` biçiminde ve sabit bir `code` alanıyla döner, Türkçe metni arayüz seçer.
 - E-posta yerelde SMTP ile gider. Ücretsiz sunucularda SMTP portları kapalı olduğu için canlıda bir Google hesabında çalışan küçük bir betiğe HTTPS ile verilir, betik onu Gmail'den gönderir. İkisi de aynı arayüzün (`IMailer`) arkasındadır. Hazır posta servisleri kendi alan adını şart koştuğu için seçilmedi.

@@ -63,15 +63,17 @@ export function offline({ engine, serviceWorker }: Paths): Plugin {
         const licenses = LICENSES.map((name) => readFileSync(join(engine, name), 'utf8')).join('\n\n')
         this.emitFile({ type: 'asset', fileName: 'licenses-dotnet.txt', source: licenses })
 
-        const addresses = [
-          ...Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`),
-          ...files.map((name) => `/${folder}/${name}`),
+        const hashes = [
+          ...Object.values(bundle)
+            .filter(({ fileName }) => /^(app|assets)\//.test(fileName))
+            .map((file) => [`/${file.fileName}`, integrity(file.type === 'asset' ? file.source : file.code)]),
+          ...files.map((name) => [`/${folder}/${name}`, integrity(content(name))]),
         ].toSorted()
 
         // The page has no hash in its name, so its content decides as well whether this is a new version.
         const page = bundle['index.html']
-        const version = hash(JSON.stringify([addresses, page?.type === 'asset' ? String(page.source) : '']))
-        const head = `const VERSION = '${version}'\nconst FILES = ${JSON.stringify(addresses, null, 2)}\n\n`
+        const version = hash(JSON.stringify([hashes, page?.type === 'asset' ? String(page.source) : '']))
+        const head = `const VERSION = '${version}'\nconst FILES = ${JSON.stringify(Object.fromEntries(hashes), null, 2)}\n\n`
         this.emitFile({ type: 'asset', fileName: 'app/service-worker.js', source: head + readFileSync(serviceWorker, 'utf8') })
       },
     },
@@ -79,3 +81,6 @@ export function offline({ engine, serviceWorker }: Paths): Plugin {
 }
 
 const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex').slice(0, 10)
+
+/** What a browser can compare a file with after it has loaded it. */
+const integrity = (data: string | Uint8Array) => `sha256-${createHash('sha256').update(data).digest('base64')}`
