@@ -1,3 +1,4 @@
+using DayWell.Api.Reminders;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -28,7 +29,7 @@ public sealed class LogMailer(ILogger<LogMailer> logger, IHostEnvironment enviro
 public sealed class SmtpMailer(IOptions<EmailOptions> options) : IMailer
 {
     /// <summary>A reminder stays locked while its mail goes out, so a server that does not answer must not hold it for long.</summary>
-    internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     public async Task SendAsync(Mail mail, CancellationToken cancellation)
     {
@@ -61,28 +62,6 @@ public sealed class SmtpMailer(IOptions<EmailOptions> options) : IMailer
     };
 }
 
-/// <summary>https://developers.brevo.com/reference/send-transac-email</summary>
-public sealed class BrevoMailer(HttpClient http, IOptions<EmailOptions> options) : IMailer
-{
-    public async Task SendAsync(Mail mail, CancellationToken cancellation)
-    {
-        var settings = options.Value;
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email");
-        request.Headers.Add("api-key", settings.BrevoApiKey);
-        request.Content = JsonContent.Create(new
-        {
-            sender = new { name = settings.FromName, email = settings.FromAddress },
-            to = new[] { new { email = mail.To } },
-            subject = mail.Subject,
-            htmlContent = mail.Html,
-        });
-
-        using var response = await http.SendAsync(request, cancellation);
-        response.EnsureSuccessStatusCode();
-    }
-}
-
 public static class MailerRegistration
 {
     public static void AddEmail(this IHostApplicationBuilder builder)
@@ -91,7 +70,10 @@ public static class MailerRegistration
 
         builder.Services.AddOptions<EmailOptions>()
             .Bind(section)
-            .Validate(options => options.IsComplete, "The Email settings are incomplete: the chosen provider needs a sender address and its own settings.")
+            .Validate(
+                options => options.IsComplete,
+                "The Email settings are incomplete. Smtp needs FromAddress and SmtpHost. "
+                + "GoogleScript needs GoogleScriptSecret and GoogleScriptUrl, which ends with /exec.")
             .ValidateOnStart();
 
         switch (section.GetValue<EmailProvider>(nameof(EmailOptions.Provider)))
@@ -99,8 +81,10 @@ public static class MailerRegistration
             case EmailProvider.Smtp:
                 builder.Services.AddTransient<IMailer, SmtpMailer>();
                 break;
-            case EmailProvider.Brevo:
-                builder.Services.AddHttpClient<IMailer, BrevoMailer>(client => client.Timeout = SmtpMailer.Timeout);
+            case EmailProvider.GoogleScript:
+                builder.Services.AddHttpClient<GoogleScript>(client => client.Timeout = GoogleScript.Timeout).RemoveAllLoggers();
+                builder.Services.AddTransient<IMailer>(services => services.GetRequiredService<GoogleScript>());
+                builder.Services.AddTransient<IWakeUpCall>(services => services.GetRequiredService<GoogleScript>());
                 break;
             default:
                 builder.Services.AddTransient<IMailer, LogMailer>();

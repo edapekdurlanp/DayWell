@@ -1,5 +1,7 @@
+using System.Threading.Channels;
 using DayWell.Api.Data;
 using DayWell.Api.Email;
+using DayWell.Api.Reminders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,6 +21,8 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
     public TestClock Clock { get; } = new() { Now = MondayMorning };
 
     public FakeMailer Mailer { get; } = new();
+
+    public FakeWakeUpCall WakeUpCall { get; } = new();
 
     protected virtual int CredentialsPerMinute => 100_000;
 
@@ -48,6 +52,7 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
 
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IMailer>(Mailer);
+            services.AddSingleton<IWakeUpCall>(WakeUpCall);
 
             // Hashing passwords is slow on purpose, which only costs time here.
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
@@ -85,6 +90,16 @@ public sealed class TestClock : TimeProvider
     public override DateTimeOffset GetUtcNow() => Now;
 }
 
+public sealed class FakeWakeUpCall : IWakeUpCall
+{
+    private readonly Channel<DateTimeOffset> _times = Channel.CreateUnbounded<DateTimeOffset>();
+
+    /// <summary>The times that were asked for, in this order.</summary>
+    public ChannelReader<DateTimeOffset> Times => _times.Reader;
+
+    public Task SetAsync(DateTimeOffset at, CancellationToken cancellation) => _times.Writer.WriteAsync(at, cancellation).AsTask();
+}
+
 public sealed class FakeMailer : IMailer
 {
     private readonly Lock _lock = new();
@@ -102,6 +117,14 @@ public sealed class FakeMailer : IMailer
         Sent.Clear();
         Failure = null;
         Meanwhile = () => Task.CompletedTask;
+    }
+
+    public bool HasSentTo(string address)
+    {
+        lock (_lock)
+        {
+            return Sent.Exists(mail => mail.To == address);
+        }
     }
 
     public async Task SendAsync(Mail mail, CancellationToken cancellation)

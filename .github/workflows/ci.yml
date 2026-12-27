@@ -41,6 +41,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: node --test mailer/Code.test.mjs
+        working-directory: .
 
   container:
     runs-on: ubuntu-latest

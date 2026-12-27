@@ -13,6 +13,13 @@ public sealed class ReminderSender(AppDbContext db, IMailer mailer, MailTexts te
     public async Task<DateTimeOffset?> NextDueAsync(CancellationToken cancellation) =>
         await db.Reminders.MinAsync(reminder => (DateTimeOffset?)reminder.DueAt, cancellation);
 
+    /// <summary>When the next mail goes out. Reminders for addresses that are not confirmed are due as well, but are not sent.</summary>
+    public async Task<DateTimeOffset?> NextMailAsync(CancellationToken cancellation) => await db.Users
+        .Where(user => user.EmailConfirmed)
+        .Join(db.Events, user => user.Id, calendarEvent => calendarEvent.UserId, (_, calendarEvent) => calendarEvent.Id)
+        .Join(db.Reminders, id => id, reminder => reminder.EventId, (_, reminder) => (DateTimeOffset?)reminder.DueAt)
+        .MinAsync(cancellation);
+
     /// <summary>
     /// Sends one reminder that is due. Returns false if there is none. The row stays locked while the mail goes out,
     /// and other servers skip locked rows, so a reminder is picked up only once.

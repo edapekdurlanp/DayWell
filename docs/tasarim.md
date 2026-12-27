@@ -62,9 +62,11 @@ Her etkinliğin yalnızca **sıradaki** hatırlatması `event_reminders` tablosu
 
 **İki sunucu.** Satır, e-posta giderken `FOR UPDATE SKIP LOCKED` ile kilitli kalır. Başka bir sunucu kilitli satırı atlar, bu yüzden aynı hatırlatmayı iki sunucu birden göndermez. O anda etkinliği değiştiren istek ise gönderimin bitmesini bekler.
 
-**Hata.** Gönderilemeyen hatırlatma 1, 5 ve 15 dakika sonra yeniden denenir. 15 saniye cevap vermeyen posta servisi de hata sayılır.
+**Hata.** Gönderilemeyen hatırlatma 1, 5 ve 15 dakika sonra yeniden denenir. Süresinde cevap vermeyen posta servisi de hata sayılır.
 
-**Gecikme.** Sunucu uyuduysa hatırlatma uyanınca gider, etkinlik başladıysa gitmez. Bu yüzden bir hatırlatma en geç etkinlikten 5 dakika öncesine kurulabilir.
+**Uyuyan sunucu.** Ücretsiz sunucu 15 dakika ziyaretçi gelmezse uyur ve uyurken hatırlatma gönderemez. Bu yüzden sıradaki hatırlatma her değiştiğinde sunucu, dışarıdaki bir çalar saate "beni 8 dakika önce uyandır" der. Çalar saat, e-postaları da gönderen Google betiğidir. Sunucuyu sürekli dürtüp uyanık tutmak da mümkündü, ama ücretsiz çalışma saatlerini boşa harcardı.
+
+**Gecikme.** Hatırlatma yine de gecikirse, etkinlik başlamadıysa gider, başladıysa gitmez. Bu yüzden bir hatırlatma en geç etkinlikten 5 dakika öncesine kurulabilir.
 
 ## Veri modeli
 
@@ -135,7 +137,7 @@ erDiagram
 - Arayüz ve API tek konteynerde, aynı adresten sunulur. Çerez `SameSite=Strict` kalabilir, CORS ayarı gerekmez.
 - Oturum çerezini şifreleyen anahtarlar da PostgreSQL'de durur. Yoksa her yeni sürümde herkesin oturumu kapanırdı.
 - Hatalar `ProblemDetails` biçiminde ve sabit bir `code` alanıyla döner, Türkçe metni arayüz seçer.
-- E-posta yerelde SMTP ile, canlıda Brevo'nun HTTP API'siyle gider, çünkü ücretsiz sunucularda SMTP portları kapalıdır. İkisi de aynı arayüzün (`IMailer`) arkasındadır.
+- E-posta yerelde SMTP ile gider. Ücretsiz sunucularda SMTP portları kapalı olduğu için canlıda bir Google hesabında çalışan küçük bir betiğe HTTPS ile verilir, betik onu Gmail'den gönderir. İkisi de aynı arayüzün (`IMailer`) arkasındadır. Hazır posta servisleri kendi alan adını şart koştuğu için seçilmedi.
 
 ## Güvenlik
 
@@ -144,6 +146,7 @@ erDiagram
 - Ziyaretçinin adresi, Render'ın önündeki Cloudflare'in yazdığı `CF-Connecting-IP` başlığından okunur. `X-Forwarded-For` başlığını ziyaretçi de doldurabildiği için o kullanılmaz.
 - Şifre yenileme, adreste hesap olsun olmasın aynı cevabı verir. E-posta kuyruğa bırakılır, cevap onun gönderilmesini beklemez.
 - E-postalardaki bağlantılar isteğin `Host` başlığından değil ayardan üretilir. Sahte bir başlıkla başka siteye giden bağlantı üretilemez.
+- E-posta betiği yalnızca sunucunun bildiği bir şifreyle çalışır. Şifre betiğin kendi ayarlarında ve sunucunun ortam değişkeninde durur, depoda değil.
 - İçerik güvenliği politikası (CSP) yalnızca sitenin kendi dosyalarını çalıştırır.
 
 ## Küçük sunucuda çalışmak
@@ -164,4 +167,4 @@ erDiagram
 
 ## Yayın
 
-Ücretsiz kurulum: uygulama Render'da, veritabanı Neon'da. Render'ın kendi ücretsiz PostgreSQL'i 30 gün sonra silindiği için kullanılmadı. Ücretsiz sunucu 15 dakika ziyaretçi gelmezse uyur; ilk açılış 20 saniye ile bir dakika arası sürer ve uyurken zamanı gelen hatırlatma, sunucu uyanınca etkinlik henüz başlamadıysa gönderilir.
+Ücretsiz kurulum: uygulama Render'da, veritabanı Neon'da. Render'ın kendi ücretsiz PostgreSQL'i 30 gün sonra silindiği için kullanılmadı. Ücretsiz sunucu 15 dakika ziyaretçi gelmezse uyur, sonraki ilk açılış 20 saniye ile bir dakika arası sürer. E-posta betiği kuruluysa sunucu hatırlatmalardan önce uyandırılır.

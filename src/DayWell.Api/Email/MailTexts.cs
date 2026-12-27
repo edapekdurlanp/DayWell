@@ -1,19 +1,15 @@
 using System.Globalization;
 using System.Net;
 using DayWell.Api.Accounts;
+using DayWell.Api.Common;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace DayWell.Api.Email;
 
 /// <summary>The mails DayWell sends. Like the rest of the interface, they are in Turkish.</summary>
-public sealed class MailTexts(IConfiguration configuration)
+public sealed class MailTexts(SiteAddress site)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-
-    // Never built from the request's Host header: a forged one would send reset links to another site.
-    // The second name is the one under which Render tells a service its own address.
-    private readonly string _site =
-        (configuration["PublicUrl"] ?? configuration["RENDER_EXTERNAL_URL"] ?? "http://localhost:8080").TrimEnd('/');
 
     public Mail ConfirmEmail(AppUser user, string token) => Create(
         user.Email!,
@@ -34,10 +30,10 @@ public sealed class MailTexts(IConfiguration configuration)
         $"Hatırlatma: {title}, {start.ToString("HH:mm", Turkish)}",
         $"{title}\n{start.ToString("d MMMM dddd HH:mm", Turkish)} - {end.ToString("HH:mm", Turkish)}",
         "Takvimi aç",
-        $"{_site}/?gun={start:yyyy-MM-dd}");
+        $"{site}/?gun={start:yyyy-MM-dd}");
 
     private string Link(string page, AppUser user, string token) =>
-        QueryHelpers.AddQueryString($"{_site}/{page}", new Dictionary<string, string?> { ["user"] = user.Id.ToString(), ["token"] = token });
+        QueryHelpers.AddQueryString($"{site}/{page}", new Dictionary<string, string?> { ["user"] = user.Id.ToString(), ["token"] = token });
 
     private static Mail Create(string to, string subject, string text, string action, string link)
     {

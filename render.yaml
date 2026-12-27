@@ -15,11 +15,11 @@ services:
       # Render asks for these once, when the server is created.
       - key: ConnectionStrings__Database # the postgresql:// address from Neon
         sync: false
-      - key: Email__Provider # Brevo, or Log to do without mails
+      - key: Email__Provider # Log to do without mails, or GoogleScript with the two values below
         sync: false
-      - key: Email__BrevoApiKey
+      - key: Email__GoogleScriptUrl
         sync: false
-      - key: Email__FromAddress
+      - key: Email__GoogleScriptSecret
         sync: false
 
       # Render and Cloudflare stand in front of the server. Only Cloudflare writes this header.

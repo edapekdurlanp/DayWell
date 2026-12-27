@@ -19,6 +19,7 @@ builder.AddApiDocument();
 builder.AddRateLimits();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SiteAddress>();
 builder.Services.AddScoped<PlanService>();
 builder.Services.AddScoped<CalendarWriter>();
 

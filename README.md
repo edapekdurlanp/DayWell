@@ -44,7 +44,7 @@ Projenin asıl konusu arka taraf. Aşağıdakiler en çok düşünülen yerler:
 | Eskiyen öneri | Takvim değişince öneri yeniden hesaplanır. Eskisini onaylamaya çalışan istek `409 Conflict` alır, kimse görmediği bir planı onaylamış olmaz. | [PlanService](src/DayWell.Api/Plans/PlanService.cs), [testi](tests/DayWell.Api.Tests/ProposalTests.cs) |
 | Tekrarlar | Veritabanında günler değil, kural durur. Günler yalnızca sorulan tarih aralığı için hesaplanır. | [Recurrence](src/DayWell.Planning/Recurrence.cs), [CalendarEvent](src/DayWell.Api/Events/CalendarEvent.cs) |
 | Saat dilimleri | Etkinlikler kullanıcının duvar saatiyle saklanır. Yaz saati değişse de 09:00 dersi 09:00'da kalır. | [TimeZones](src/DayWell.Api/Common/TimeZones.cs), [LocalTimeJson](src/DayWell.Api/Common/LocalTimeJson.cs) |
-| Hatırlatmalar | İşçi sıradaki hatırlatmaya kadar uyur, veritabanını sürekli yoklamaz. `SKIP LOCKED` sayesinde iki sunucu aynı e-postayı göndermez. Gönderim başarısız olursa artan aralıklarla yeniden dener. | [ReminderSender](src/DayWell.Api/Reminders/ReminderSender.cs), [ReminderWorker](src/DayWell.Api/Reminders/ReminderWorker.cs) |
+| Hatırlatmalar | İşçi sıradaki hatırlatmaya kadar uyur, veritabanını sürekli yoklamaz. `SKIP LOCKED` sayesinde iki sunucu aynı e-postayı göndermez. Gönderim başarısız olursa artan aralıklarla yeniden dener. Uyuyan ücretsiz sunucuyu, e-postaları da gönderen bir Google betiği zamanında uyandırır. | [ReminderSender](src/DayWell.Api/Reminders/ReminderSender.cs), [ReminderWorker](src/DayWell.Api/Reminders/ReminderWorker.cs), [Code.js](mailer/Code.js) |
 | Güvenlik | Oturum, sayfadaki kodun okuyamadığı ve başka sitelerin kullanamadığı bir çerezde durur. Giriş denemeleri sınırlıdır. | [AccountEndpoints](src/DayWell.Api/Accounts/AccountEndpoints.cs), [WebApp](src/DayWell.Api/Common/WebApp.cs), [testi](tests/DayWell.Api.Tests/SecurityTests.cs) |
 | Testler | API testleri uygulamanın tamamını gerçek bir PostgreSQL ile çalıştırır ve HTTP üzerinden konuşur. | [DayWellApp](tests/DayWell.Api.Tests/Support/DayWellApp.cs), [ReminderTests](tests/DayWell.Api.Tests/ReminderTests.cs) |
 
@@ -58,7 +58,7 @@ flowchart LR
     A --> P["DayWell.Planning<br>planlama kuralları"]
     A --> D[("PostgreSQL")]
     W["Hatırlatma işçisi"] --> D
-    W --> M["E-posta"]
+    W --> M["Google betiği<br>e-posta ve çalar saat"]
 ```
 
 | Klasör | İçinde ne var |
@@ -66,6 +66,7 @@ flowchart LR
 | [src/DayWell.Planning](src/DayWell.Planning) | Planlayıcı ve tekrar kuralları |
 | [src/DayWell.Api](src/DayWell.Api) | API, veritabanı, hatırlatmalar ve e-posta (C#, ASP.NET Core 10, EF Core) |
 | [web](web) | Arayüz ve üç boyutlu takvim (TypeScript, React, three.js) |
+| [mailer](mailer) | E-postaları gönderen ve sunucuyu uyandıran betik (Google Apps Script) |
 | [tests](tests) | Planlayıcı ve API testleri |
 
 ## Geliştirme
@@ -82,6 +83,7 @@ Testler:
 
 ```sh
 dotnet test                           # Docker açık olmalı
+node --test mailer/Code.test.mjs
 cd web && npm test
 ```
 
@@ -97,13 +99,26 @@ Uygulama tek bir Docker imajıdır, her yerde çalışır. Ücretsiz bir kurulum
    | Değer | Ne yazılır |
    | --- | --- |
    | `ConnectionStrings__Database` | Neon'dan kopyalanan adres |
-   | `Email__Provider` | `Brevo`, e-posta gönderilmeyecekse `Log` |
-   | `Email__BrevoApiKey` | [Brevo](https://www.brevo.com) hesabının API anahtarı. `Log` seçildiyse kullanılmaz. |
-   | `Email__FromAddress` | Brevo'da onaylanmış gönderen adresi. `Log` seçildiyse kullanılmaz. |
+   | `Email__Provider` | Şimdilik `Log`: e-posta gönderilmez, hatırlatma seçeneği gizlenir |
+   | `Email__GoogleScriptUrl`, `Email__GoogleScriptSecret` | Boş bırak, aşağıda doldurulacak |
 
-Bundan sonra `main` dalındaki her değişiklik, testleri geçerse kendiliğinden yayına girer.
+Bundan sonra `main` dalındaki her değişiklik, testleri geçerse kendiliğinden yayına girer. Ücretsiz sunucu 15 dakika boyunca kimse girmezse uyur, sonraki ilk açılış 20 saniye ile bir dakika arası sürer.
 
-Ücretsiz sunucu 15 dakika boyunca kimse girmezse uyur. Sonraki ilk açılış 20 saniye ile bir dakika arası sürer, sunucu uyurken zamanı gelen hatırlatmalar da gecikir.
+### E-postalar
+
+Ücretsiz sunucular e-posta portlarını kapatır. Bu yüzden e-postaları bir Google hesabında çalışan küçük bir betik gönderir: [mailer/Code.js](mailer/Code.js). Aynı betik, uyuyan sunucuyu sıradaki hatırlatmadan önce uyandırır. Google günde 100 alıcıya izin verir.
+
+1. Yalnızca DayWell için yeni bir Gmail hesabı aç. E-postaları alanlar bu adresi görür.
+2. Bu hesapla [script.google.com](https://script.google.com)'da yeni bir proje aç. Düzenleyicideki her şeyi sil, yerine `mailer/Code.js` dosyasının tamamını yapıştır ve kaydet.
+3. Üstteki listeden `setUp` fonksiyonunu seç ve **Run** (Çalıştır) düğmesine bas. Google izin ister. "Google bu uygulamayı doğrulamadı" uyarısı normaldir, çünkü uygulamanın sahibi sensin: gelişmiş seçenekleri açıp projeye git ve izin ver. Alttaki günlükte `Email__GoogleScriptSecret = ...` satırı çıkar.
+4. **Deploy > New deployment** (Dağıt > Yeni dağıtım) menüsünde tür olarak **Web app** seç. "Execute as" **Me** (Ben), "Who has access" **Anyone** (Herkes) olsun. Çıkan `/exec` ile biten adresi tarayıcıda aç: `DayWell mailer: ready` yazıyorsa hazırdır.
+5. Render'da servisin **Environment** sayfasında şu üç değeri gir ve kaydet:
+
+   | Key | Value |
+   | --- | --- |
+   | `Email__Provider` | `GoogleScript` |
+   | `Email__GoogleScriptUrl` | 4. adımdaki adres |
+   | `Email__GoogleScriptSecret` | 3. adımda günlükte yazan şifre |
 
 ## In English
 

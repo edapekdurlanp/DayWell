@@ -6,8 +6,8 @@ public enum EmailProvider
     Log,
     Smtp,
 
-    /// <summary>Sends over HTTPS, for hosts that block SMTP ports.</summary>
-    Brevo,
+    /// <summary>Sends over HTTPS with the script in mailer/Code.js, for hosts that block SMTP ports.</summary>
+    GoogleScript,
 }
 
 public sealed class EmailOptions
@@ -29,12 +29,16 @@ public sealed class EmailOptions
 
     public string? SmtpPassword { get; init; }
 
-    public string? BrevoApiKey { get; init; }
+    /// <summary>The address of the deployed script. It ends with "/exec".</summary>
+    public string? GoogleScriptUrl { get; init; }
+
+    public string? GoogleScriptSecret { get; init; }
 
     public bool IsComplete => Provider switch
     {
         EmailProvider.Smtp => FromAddress.Length > 0 && SmtpHost.Length > 0,
-        EmailProvider.Brevo => FromAddress.Length > 0 && !string.IsNullOrEmpty(BrevoApiKey),
+        EmailProvider.GoogleScript => !string.IsNullOrEmpty(GoogleScriptSecret)
+            && Uri.TryCreate(GoogleScriptUrl, UriKind.Absolute, out var url) && url.AbsolutePath.EndsWith("/exec"),
         _ => true,
     };
 }
