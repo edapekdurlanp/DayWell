@@ -24,6 +24,7 @@ public static class ApiConventions
 
         builder.Services.AddValidation();
         builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+        {
             context.ProblemDetails.Extensions.TryAdd("code", context.ProblemDetails.Status switch
             {
                 StatusCodes.Status400BadRequest or StatusCodes.Status415UnsupportedMediaType => "invalid_request",
@@ -31,6 +32,16 @@ public static class ApiConventions
                 StatusCodes.Status404NotFound => "not_found",
                 StatusCodes.Status429TooManyRequests => "too_many_requests",
                 _ => "unexpected",
-            }));
+            });
+
+            if (context.ProblemDetails is HttpValidationProblemDetails invalid)
+            {
+                invalid.Errors = invalid.Errors.ToDictionary(field => NameInJson(field.Key), field => field.Value);
+            }
+        });
     }
+
+    /// <summary>"Repeat.Until" is called "repeat.until" in a request.</summary>
+    private static string NameInJson(string path) =>
+        string.Join('.', path.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
 }

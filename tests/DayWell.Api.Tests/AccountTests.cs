@@ -127,7 +127,7 @@ public sealed class AccountTests(DayWellApp app) : ApiTest(app)
         var id = await App.WithDatabaseAsync(db => db.Users.Where(u => u.Email == user.Email).Select(u => u.Id).SingleAsync());
 
         Assert.Equal(
-            (HttpStatusCode.Unauthorized, "wrong_credentials"),
+            (HttpStatusCode.Unauthorized, "wrong_password"),
             await user.FailAsync(HttpMethod.Delete, "/api/account", new { password = "yanlis parola" }));
         await user.SendAsync(HttpMethod.Delete, "/api/account", new { password = TestUser.Password });
 

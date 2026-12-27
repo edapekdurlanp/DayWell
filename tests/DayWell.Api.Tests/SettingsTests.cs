@@ -56,6 +56,22 @@ public sealed class SettingsTests(DayWellApp app) : ApiTest(app)
         Assert.True((HttpStatusCode.BadRequest, "invalid_request") == await user.FailAsync(HttpMethod.Put, "/api/settings", settings), reason);
     }
 
+    [Fact]
+    public async Task A_refusal_names_the_fields_like_the_request_does()
+    {
+        var user = await TestUser.RegisterAsync(App);
+
+        using var settings = await user.TrySendAsync(HttpMethod.Put, "/api/settings", Settings(dayStart: "18:00", dayEnd: "09:00"));
+        using var series = await user.TrySendAsync(
+            HttpMethod.Post, "/api/events", TestUser.Event("Ders", "04 09:00", "04 12:00", new { frequency = "weekly", until = "2999-01-01" }));
+
+        Assert.Equal(["dayEnd"], await FieldsAsync(settings));
+        Assert.Equal(["repeat.until"], await FieldsAsync(series));
+
+        static async Task<string[]> FieldsAsync(HttpResponseMessage response) =>
+            [.. (await TestUser.JsonAsync(response)).GetProperty("errors").EnumerateObject().Select(field => field.Name)];
+    }
+
     private static object Settings(
         string timeZone = "Europe/Istanbul",
         string dayStart = "09:00",

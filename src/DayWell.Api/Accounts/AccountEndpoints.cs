@@ -229,7 +229,7 @@ public static class AccountEndpoints
             // Counts as a sign-in attempt, so the password cannot be guessed from an unlocked computer either.
             if (!user.IsGuest && !(await signIn.CheckPasswordSignInAsync(user, request.Password ?? "", lockoutOnFailure: true)).Succeeded)
             {
-                return Problems.Unauthorized("wrong_credentials", "The password is wrong.");
+                return Problems.Unauthorized("wrong_password", "The password is wrong.");
             }
 
             await users.DeleteAsync(user);
