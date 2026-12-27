@@ -42,6 +42,10 @@ public sealed class Phone
     /// <summary>What the app would keep on the phone.</summary>
     public string Saved => _calendar.Save();
 
+    /// <summary>An app that finds this on the phone when it starts.</summary>
+    public static Phone With(string saved, DayWellApp app) =>
+        new(app.Clock, app.CreateClient()) { _calendar = OfflineCalendar.Open(saved, app.Clock) };
+
     public static async Task<Phone> SignedInAsync(DayWellApp app, TestUser account)
     {
         var phone = new Phone(app.Clock, app.CreateClient());
@@ -68,9 +72,9 @@ public sealed class Phone
     /// <summary>Another phone with everything that is on this one, as if it had been set up from a backup.</summary>
     public Phone Copy(DayWellApp app)
     {
-        var client = app.CreateClient();
-        client.DefaultRequestHeaders.Authorization = _server.DefaultRequestHeaders.Authorization;
-        return new Phone(_clock, client) { _calendar = OfflineCalendar.Open(Saved, _clock) };
+        var copy = With(Saved, app);
+        copy._server.DefaultRequestHeaders.Authorization = _server.DefaultRequestHeaders.Authorization;
+        return copy;
     }
 
     /// <summary>Sends what the server does not know yet and takes over its calendar. Returns how much was not possible any more.</summary>

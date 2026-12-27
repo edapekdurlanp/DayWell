@@ -186,6 +186,27 @@ public sealed class SyncTests(DayWellApp app) : ApiTest(app)
     }
 
     [Fact]
+    public async Task What_version_1_1_has_saved_can_still_be_used()
+    {
+        // Apps are updated while a calendar is on the device, so this file never changes and always has to work.
+        var saved = await File.ReadAllTextAsync("Saved/calendar-1.1.json", TestContext.Current.CancellationToken);
+        var account = await TestUser.RegisterAsync(App);
+        var phone = Phone.With(saved, App);
+        Assert.Equal(3, phone.Pending);
+
+        await phone.SignInAgainAsync(account);
+
+        foreach (var user in new[] { phone.User, account })
+        {
+            Assert.Equal(["Rapor 04 12:00-13:00", "Rapor 04 14:00-15:00", "Spor 05 10:00-11:00 *"], await user.BlocksAsync());
+            Assert.Equal(["Rapor 60 min: 04 14:00 -> 04 15:00"], (await user.ProposalAsync())!.Moves);
+            Assert.Equal(
+                ["Ders 04 09:00-12:00", "Toplantı 04 14:00-15:00", "Telafi 20 14:00-17:00", "Ders 25 09:00-12:00"],
+                await user.EventsAsync());
+        }
+    }
+
+    [Fact]
     public async Task Two_copies_of_an_app_do_not_lose_each_others_work()
     {
         var account = await TestUser.RegisterAsync(App);
