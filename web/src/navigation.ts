@@ -50,14 +50,19 @@ export function useNavigation(initial: View | null, onShowDay: (date: IsoDate) =
     setState((state) => ({ views: next(state.isOpen ? state.views : []), isOpen: true }))
   }
 
+  /** Leaves all views but the first ones. */
+  const leaveTo = (count: number) =>
+    setState((state) => (count > 0 ? { ...state, views: state.views.slice(0, count) } : { ...state, isOpen: false }))
+
   const navigation: Navigation = {
     open: (view) => change((current) => [...current, view], view),
     show: (view) => change(() => [view], view),
-    back: () => setState((state) => (state.views.length > 1 ? { ...state, views: state.views.slice(0, -1) } : { ...state, isOpen: false })),
-    close: () => setState((state) => ({ ...state, isOpen: false })),
+    back: () => leaveTo(views.length - 1),
+    close: () => leaveTo(0),
   }
 
-  return { view: views.at(-1), isOpen, day: isOpen ? (views.map(dayOf).findLast(Boolean) ?? null) : null, navigation }
+  const day = isOpen ? (views.map(dayOf).findLast(Boolean) ?? null) : null
+  return { view: views.at(-1), depth: isOpen ? views.length : 0, day, navigation, leaveTo }
 }
 
 const dayOf = (view: View) => ('date' in view ? view.date : view.name === 'event' ? dateOf(view.occurrence.start) : null)

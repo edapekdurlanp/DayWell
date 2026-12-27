@@ -1,43 +1,50 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useRef, type CSSProperties } from 'react'
 import { playPageTurn } from '../sound/pageSound.ts'
 import { BACKGROUNDS } from './background.ts'
 import { setPreferences, usePreferences } from './preferences.ts'
 import './appearance.css'
 
+interface Props {
+  isOpen: boolean
+  onToggle(isOpen: boolean): void
+}
+
 /** The color behind the calendar and the sound of its pages. */
-export function Appearance() {
+export function Appearance({ isOpen, onToggle }: Props) {
   const { background, hasSound } = usePreferences()
   const menu = useRef<HTMLDetailsElement>(null)
   const isOwnColor = !BACKGROUNDS.some(([color]) => color === background)
 
   // It closes like every menu: with a click somewhere else or with Escape.
+  const closeOutside = useEffectEvent((event: PointerEvent) => {
+    if (isOpen && !menu.current?.contains(event.target as Node)) {
+      onToggle(false)
+    }
+  })
+
+  const closeWithKey = useEffectEvent((event: KeyboardEvent) => {
+    if (isOpen && event.key === 'Escape') {
+      // The next Escape closes the panel.
+      event.stopPropagation()
+      onToggle(false)
+      menu.current?.querySelector('summary')?.focus()
+    }
+  })
+
   useEffect(() => {
-    function closeOutside(event: PointerEvent) {
-      if (menu.current && !menu.current.contains(event.target as Node)) {
-        menu.current.open = false
-      }
-    }
-
-    function closeWithKey(event: KeyboardEvent) {
-      if (event.key === 'Escape' && menu.current?.open) {
-        // The next Escape closes the panel.
-        event.stopPropagation()
-        menu.current.open = false
-        menu.current.querySelector('summary')?.focus()
-      }
-    }
-
-    window.addEventListener('pointerdown', closeOutside)
-    window.addEventListener('keydown', closeWithKey, { capture: true })
+    const press = (event: PointerEvent) => closeOutside(event)
+    const type = (event: KeyboardEvent) => closeWithKey(event)
+    window.addEventListener('pointerdown', press)
+    window.addEventListener('keydown', type, { capture: true })
 
     return () => {
-      window.removeEventListener('pointerdown', closeOutside)
-      window.removeEventListener('keydown', closeWithKey, { capture: true })
+      window.removeEventListener('pointerdown', press)
+      window.removeEventListener('keydown', type, { capture: true })
     }
   }, [])
 
   return (
-    <details ref={menu} className="appearance">
+    <details ref={menu} className="appearance" open={isOpen} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary className="button is-white"><span>Görünüm</span></summary>
 
       <div className="appearance-menu">

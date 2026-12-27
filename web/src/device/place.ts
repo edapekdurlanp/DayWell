@@ -12,5 +12,5 @@ export const isApp = isInstalled || path === '/app' || path.startsWith('/app/')
 /** Where the page starts, without anything that a link may have added. */
 export const START = isApp && !isInstalled ? '/app/' : '/'
 
-/** The page of an installed app comes with the app, so it has to know where the server is. */
-export const SERVER = isInstalled ? import.meta.env.VITE_SERVER : ''
+/** The page of an installed app comes with the app, so it has to know where the server is. VITE_SERVER is for trying things out. */
+export const SERVER = isInstalled ? (import.meta.env.VITE_SERVER ?? 'https://daywell-py5k.onrender.com') : ''

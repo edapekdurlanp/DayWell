@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays, clock, dateOf, daysIn, duration, firstDay, lastDay, localTime, longDate, minutesInto, minutesOf, monthName,
-  monthOf, nowIn, relativeDate, weekday, yearOf,
+  monthOf, nowIn, relativeDate, sameDayIn, weekday, yearOf,
 } from './dates.ts'
 import { holidayOn } from './holidays.ts'
 
@@ -22,6 +22,13 @@ describe('dates', () => {
     expect(firstDay(december + 1)).toBe('2027-01-01')
     expect(lastDay(december + 2)).toBe('2027-02-28')
     expect([yearOf(december + 1), monthName(december + 1), daysIn(december + 1)]).toEqual([2027, 'Ocak', 31])
+  })
+
+  it('finds the same day in another month, or the last one if there is none', () => {
+    const february = monthOf('2027-02-01')
+    expect(sameDayIn(february, '2027-01-15')).toBe('2027-02-15')
+    expect(sameDayIn(february, '2027-01-31')).toBe('2027-02-28')
+    expect(sameDayIn(february - 2, '2027-01-31')).toBe('2026-12-31')
   })
 
   it('goes past midnight in both directions', () => {

@@ -4,13 +4,14 @@ import { Appearance } from './appearance/Appearance.tsx'
 import { usePreferences } from './appearance/preferences.ts'
 import { BottomLine } from './BottomLine.tsx'
 import { browserTimeZone, firstDay, monthOf, type IsoDate } from './calendar/dates.ts'
-import { MonthGrid } from './calendar/MonthGrid.tsx'
+import { focusDay, MonthGrid } from './calendar/MonthGrid.tsx'
 import { monthPage } from './calendar/monthPage.ts'
 import { suggestedStart } from './events/eventDraft.ts'
 import { useNavigation, type View } from './navigation.ts'
 import { PanelContent } from './PanelContent.tsx'
 import { playPageTurn } from './sound/pageSound.ts'
 import { useNotice } from './ui/notices.ts'
+import { useBackButton } from './ui/useBackButton.ts'
 import { useMedia } from './ui/useMedia.ts'
 import { useNow } from './ui/useNow.ts'
 import './app.css'
@@ -31,7 +32,14 @@ export function App({ initialView }: { initialView: View | null }) {
   const [month, setMonth] = useState(initialView?.name === 'day' ? monthOf(initialView.date) : thisMonth)
   const [focusedDay, setFocusedDay] = useState<IsoDate | null>(null)
   const [has3D, setHas3D] = useState(true)
-  const { view, isOpen, day, navigation } = useNavigation(initialView, (date) => setMonth(monthOf(date)))
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const { view, depth, day, navigation, leaveTo } = useNavigation(initialView, (date) => setMonth(monthOf(date)))
+  const isOpen = depth > 0
+
+  useBackButton(depth + (isMenuOpen ? 1 : 0), (left) => {
+    setIsMenuOpen(false)
+    leaveTo(left)
+  })
 
   const calendar = useCalendar(month, user !== null)
   const data = user ? calendar.data : undefined
@@ -92,7 +100,7 @@ export function App({ initialView }: { initialView: View | null }) {
             <button type="button" className="button is-white" onClick={() => navigation.show({ name: 'settings' })}>Ayarlar</button>
           </nav>
         )}
-        <Appearance />
+        <Appearance isOpen={isMenuOpen} onToggle={setIsMenuOpen} />
         {month !== thisMonth && <button type="button" className="button is-white today" onClick={() => setMonth(thisMonth)}>Bugüne dön</button>}
       </header>
 
@@ -122,14 +130,23 @@ function Notice() {
   return <output className={text ? 'notice is-visible' : 'notice'}>{text}</output>
 }
 
-/** Arrow keys turn the pages and Escape leaves what is open, unless the key belongs to a control. */
+/**
+ * Escape leaves what is open. The left and right arrows turn the pages, and the others lead to the days, which is
+ * how a remote control gets there. A control that is in use keeps its keys.
+ */
 function useKeys({ onBack, onTurn }: { onBack: (() => void) | null; onTurn(by: number): void }) {
   const press = useEffectEvent((event: KeyboardEvent) => {
-    const isInControl = event.target instanceof Element && event.target.closest('input, select, .panel, .month-grid') !== null
+    const isOn = (selector: string) => event.target instanceof Element && event.target.closest(selector) !== null
+    const isFree = !isOn(':focus-visible, input, select, .panel, .month-grid')
+    const isInBar = isOn('.bar') && !isOn('.appearance-menu')
+    const leadsToDays = event.key === 'ArrowDown' ? isFree || isInBar : event.key === 'ArrowUp' && isOn('.bottom-line')
 
     if (event.key === 'Escape') {
       onBack?.()
-    } else if (!isInControl && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    } else if (leadsToDays) {
+      event.preventDefault()
+      focusDay()
+    } else if (isFree && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       onTurn(event.key === 'ArrowLeft' ? -1 : 1)
     }
   })

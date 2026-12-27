@@ -29,6 +29,12 @@
   --line: #17181c1c;
   --panel-width: 0px;
 
+  /* What the notch, the round corners and the bars of a phone cover. */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+
   color: var(--ink);
   font: 500 15px/1.4 'Archivo Variable', 'Segoe UI', sans-serif;
   transition: --background-light 0.4s, --background 0.4s, --background-dark 0.4s;

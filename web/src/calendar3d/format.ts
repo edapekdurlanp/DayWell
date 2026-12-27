@@ -62,6 +62,18 @@ export function cellAt(format: PageFormat, month: Month, index: number): Box {
 export const cellOf = (format: PageFormat, date: IsoDate, month: Month): Box =>
   cellAt(format, month, offset(month) + dayOfMonth(date) - 1)
 
+/** The same box without a margin on each side. */
+export const shrink = ({ x, y, width, height }: Box, margin: number): Box =>
+  ({ x: x + margin, y: y + margin, width: width - 2 * margin, height: height - 2 * margin })
+
+/** The four sides of a box, each as a thin box. */
+export const sidesOf = ({ x, y, width, height }: Box, thickness: number): Box[] => [
+  { x, y, width, height: thickness },
+  { x, y: y + height - thickness, width, height: thickness },
+  { x, y, width: thickness, height },
+  { x: x + width - thickness, y, width: thickness, height },
+]
+
 /** Every cell of the page with its date, including the days of the months before and after. */
 export function cellsOf(format: PageFormat, month: Month) {
   return Array.from({ length: rowsOf(month) * 7 }, (_, index) => ({

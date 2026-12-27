@@ -1,6 +1,6 @@
 .month-grid {
   position: fixed;
-  inset: 84px calc(var(--panel-width) + 24px) 24px 24px;
+  inset: calc(84px + var(--inset-top)) calc(24px + var(--panel-width)) calc(24px + var(--inset-bottom)) calc(24px + var(--inset-left));
   display: flex;
   flex-direction: column;
   padding: 18px 20px 20px;
@@ -10,7 +10,7 @@
 }
 
 .month-grid:has(~ .bottom-line) {
-  bottom: 118px;
+  bottom: calc(118px + var(--inset-bottom));
 }
 
 /* Out of sight, but still there for the keyboard and for screen readers. */
@@ -134,12 +134,12 @@
 
 @media (max-width: 700px) {
   .month-grid {
-    inset: 64px 8px 84px;
+    inset: calc(64px + var(--inset-top)) 8px calc(84px + var(--inset-bottom));
     padding: 12px 8px;
   }
 
   .month-grid:has(~ .bottom-line) {
-    bottom: 172px;
+    bottom: calc(172px + var(--inset-bottom));
   }
 
   .month-grid td {

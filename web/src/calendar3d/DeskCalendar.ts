@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { firstDay, monthOf, type IsoDate, type Month } from '../calendar/dates.ts'
+import { monthOf, type IsoDate, type Month } from '../calendar/dates.ts'
 import type { MonthPage } from '../calendar/monthPage.ts'
-import { cellOf, PIXELS_PER_UNIT, targetAt, type Box, type PageFormat, type Target } from './format.ts'
+import { cellOf, PIXELS_PER_UNIT, shrink, sidesOf, targetAt, type Box, type PageFormat, type Target } from './format.ts'
 import { PageTextures } from './pageTextures.ts'
 import { HOLE_DEPTH, RING_CENTRE, RING_RADIUS, Sheet } from './paper.ts'
 
@@ -37,6 +37,11 @@ const LEAN_TO_DAY = 0.3
 /** Pixels at the upper edge that belong to the menu. A calendar that comes closer stays below it. */
 const MENU_HEIGHT = 74
 
+/** A picture that takes longer than this many milliseconds is slow enough to see, so it gets fewer pixels. */
+const SLOW_FRAME = 45
+const FRAMES_TO_JUDGE = 12
+const FEWEST_PIXELS = 0.5
+
 /** The corner of the front page is always rolled up a little, and more under the pointer. */
 const CURL_AT_REST = 0.3
 const CURL_ON_HOVER = 0.47
@@ -66,14 +71,20 @@ export class DeskCalendar {
   private readonly sheets: Sheet[]
   /** Where the front page would be if it were flat. Used to find what the pointer is on. */
   private readonly pagePlane: THREE.Mesh
-  private readonly hoverMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
-  private readonly selectionMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  private readonly hoverMark = createMark(0.07, 0.004)
+  private readonly selectionMark = createMark(0.13, 0.005)
+  /** Four lines around the day that the keyboard is on. */
+  private readonly focusFrame = [0, 1, 2, 3].map(() => createMark(1, 0.006))
   private readonly shadow = new THREE.ShadowMaterial({ opacity: 0.34 })
   private readonly sky = new THREE.HemisphereLight('#ffffff', '#ffffff', 1.55)
   /** The upper end of the rings, the highest point of the calendar. */
   private readonly top = new THREE.Vector3()
 
-  private size = { width: 1, height: 1 }
+  private size = { width: 1, height: 1, menu: MENU_HEIGHT }
+  private readonly pixelRatio = Math.min(window.devicePixelRatio, 2)
+  /** The pixel ratio while something moves. Lower than the other one on a slow device. */
+  private movingPixelRatio = this.pixelRatio
+  private frameTimes: number[] = []
 
   /** The month in front. Between two whole numbers a page is turning. */
   private position: Month
@@ -82,6 +93,7 @@ export class DeskCalendar {
   private pagesAreStale = true
 
   private hovered: Target = { kind: 'page' }
+  private focused: IsoDate | null = null
   private selected: IsoDate | null = null
   private pointer = { x: 0, y: 0 }
   private sway = { x: 0, y: 0 }
@@ -106,7 +118,7 @@ export class DeskCalendar {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     this.renderer.domElement.addEventListener('webglcontextrestored', this.invalidate)
     container.append(this.renderer.domElement)
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.setPixelRatio(this.pixelRatio)
     this.renderer.setClearColor(0x000000, 0)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
@@ -126,13 +138,12 @@ export class DeskCalendar {
     this.pagePlane = new THREE.Mesh(new THREE.PlaneGeometry(paper.width, paper.height))
     this.pagePlane.position.y = HOLE_DEPTH - paper.height / 2
     this.pagePlane.visible = false
-    this.hoverMark = createMark(0.07, 0.004)
-    this.selectionMark = createMark(0.13, 0.005)
-    root.add(this.pagePlane, this.hoverMark, this.selectionMark)
+    root.add(this.pagePlane, this.hoverMark, this.selectionMark, ...this.focusFrame)
   }
 
-  resize(width: number, height: number) {
-    this.size = { width, height }
+  /** @param insetTop Pixels at the upper edge that the phone needs for itself. */
+  resize(width: number, height: number, insetTop: number) {
+    this.size = { width, height, menu: MENU_HEIGHT + insetTop }
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
@@ -192,13 +203,19 @@ export class DeskCalendar {
   hover(x: number, y: number): Target | null {
     const target = this.targetAt(x, y)
     this.pointer = { x: (x / this.size.width) * 2 - 1, y: (y / this.size.height) * 2 - 1 }
-    this.highlight(target)
+    this.hovered = target ?? { kind: 'page' }
+    this.invalidate()
     return target
   }
 
-  /** Marks what a click or the Enter key would open. */
-  highlight(target: Target | null) {
-    this.hovered = target ?? { kind: 'page' }
+  leave() {
+    this.hovered = { kind: 'page' }
+    this.invalidate()
+  }
+
+  /** Puts a frame around the day that the Enter key would open. */
+  focus(date: IsoDate | null) {
+    this.focused = date
     this.invalidate()
   }
 
@@ -225,20 +242,42 @@ export class DeskCalendar {
     this.request = 0
     this.startedAt ??= time
     this.age = time - this.startedAt
-    const seconds = Math.min(0.05, (time - this.lastFrame) / 1000)
+    const milliseconds = time - this.lastFrame
     this.lastFrame = time
 
     const isTurning = this.advanceTurn(time)
-    const isSettling = this.settle(seconds)
+    const isSettling = this.settle(Math.min(0.05, milliseconds / 1000))
     const intro = this.reducedMotion ? 0 : (1 - clamp01(this.age / INTRO_MS)) ** 3
+    const isMoving = isTurning || isSettling || intro > 0
 
+    this.chooseSharpness(isMoving, milliseconds)
     this.bendPages()
     this.placeMarks()
     this.placeCamera(intro)
     this.renderer.render(this.scene, this.camera)
 
-    if (isTurning || isSettling || intro > 0) {
+    if (isMoving) {
       this.invalidate()
+    }
+  }
+
+  /** Slow devices, like many televisions, get fewer pixels while something moves. At rest every picture is sharp. */
+  private chooseSharpness(isMoving: boolean, milliseconds: number) {
+    if (!isMoving) {
+      this.frameTimes = []
+    } else if (this.frameTimes.push(milliseconds) > FRAMES_TO_JUDGE) {
+      // The first time belongs to the pause before. Of the others the middle one counts, because new pages take longer.
+      const middle = this.frameTimes.slice(1).toSorted((a, b) => a - b)[FRAMES_TO_JUDGE / 2] ?? 0
+      this.frameTimes = [0]
+
+      if (middle > SLOW_FRAME) {
+        this.movingPixelRatio = Math.max(FEWEST_PIXELS, this.movingPixelRatio / 1.5)
+      }
+    }
+
+    const wanted = isMoving ? this.movingPixelRatio : this.pixelRatio
+    if (this.renderer.getPixelRatio() !== wanted) {
+      this.renderer.setPixelRatio(wanted)
     }
   }
 
@@ -339,30 +378,26 @@ export class DeskCalendar {
 
   private placeMarks() {
     const isAtRest = !this.turn && this.position === this.target
-    const isOnPage = this.selected?.startsWith(this.monthPrefix()) ?? false
+    const cell = (date: IsoDate | null) =>
+      isAtRest && date !== null && monthOf(date) === this.target ? shrink(cellOf(this.format, date, this.target), 4) : null
 
-    const isHovering = this.hovered.kind === 'day' && this.hovered.date.startsWith(this.monthPrefix())
+    this.place(this.hoverMark, cell(this.hovered.kind === 'day' ? this.hovered.date : null))
+    this.place(this.selectionMark, cell(this.selected))
 
-    this.hoverMark.visible = isAtRest && isHovering
-    if (this.hovered.kind === 'day' && isHovering) {
-      this.placeOnCell(this.hoverMark, cellOf(this.format, this.hovered.date, this.target))
-    }
-
-    this.selectionMark.visible = isAtRest && isOnPage
-    if (this.selected && isOnPage) {
-      this.placeOnCell(this.selectionMark, cellOf(this.format, this.selected, this.target))
-    }
+    const focused = cell(this.focused)
+    const sides = focused && sidesOf(focused, 7)
+    this.focusFrame.forEach((line, i) => this.place(line, sides?.[i] ?? null))
   }
 
-  private monthPrefix() {
-    return firstDay(this.target).slice(0, 7)
-  }
+  /** Puts a mark on a part of the page, or takes it away. */
+  private place(mark: THREE.Mesh, box: Box | null) {
+    mark.visible = box !== null
 
-  private placeOnCell(mark: THREE.Mesh, cell: Box) {
-    const gap = 8
-    mark.scale.set((cell.width - gap) / PIXELS_PER_UNIT, (cell.height - gap) / PIXELS_PER_UNIT, 1)
-    mark.position.x = (cell.x + cell.width / 2 - this.format.width / 2) / PIXELS_PER_UNIT
-    mark.position.y = HOLE_DEPTH - (cell.y + cell.height / 2) / PIXELS_PER_UNIT
+    if (box) {
+      mark.scale.set(box.width / PIXELS_PER_UNIT, box.height / PIXELS_PER_UNIT, 1)
+      mark.position.x = (box.x + box.width / 2 - this.format.width / 2) / PIXELS_PER_UNIT
+      mark.position.y = HOLE_DEPTH - (box.y + box.height / 2) / PIXELS_PER_UNIT
+    }
   }
 
   private placeCamera(intro: number) {
@@ -398,7 +433,7 @@ export class DeskCalendar {
     // Coming closer, the calendar grows downwards and not into the menu.
     const corners = [-1, 1].map((side) => this.top.clone().setX(this.top.x * side).project(this.camera).y)
     const top = ((1 - Math.max(...corners)) / 2) * height
-    const down = Math.max(0, MENU_HEIGHT - top) * amount
+    const down = Math.max(0, this.size.menu - top) * amount
 
     if (down > 0) {
       this.camera.setViewOffset(width, height, right, up - down, width, height)

@@ -1,6 +1,6 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
-  addDays, dayOfMonth, firstDay, longDate, monthName, monthOf, WEEKDAYS, WEEKDAYS_SHORT, weekday, yearOf, type IsoDate,
+  addDays, dayOfMonth, firstDay, longDate, monthName, monthOf, sameDayIn, WEEKDAYS, WEEKDAYS_SHORT, weekday, yearOf, type IsoDate,
 } from './dates.ts'
 import type { MonthPage, PageDay } from './monthPage.ts'
 import './monthGrid.css'
@@ -18,9 +18,15 @@ interface Props {
 
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
+const focusFirst = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus()
+
+/** Moves the focus to the day that can be reached with Tab. */
+export const focusDay = () => focusFirst('.month-grid [data-date][tabindex="0"]')
+
 /** The month as a table. One day can be reached with Tab, the others from there with the arrow keys. */
 export function MonthGrid({ page, today, selected, isHidden, onFocusDay, onOpenDay, onTurn }: Props) {
   const table = useRef<HTMLTableElement>(null)
+  const hasTurned = useRef(false)
   const [focused, setFocused] = useState<IsoDate | null>(null)
 
   const isOnPage = (date: IsoDate | null) => date !== null && monthOf(date) === page.month
@@ -30,12 +36,9 @@ export function MonthGrid({ page, today, selected, isHidden, onFocusDay, onOpenD
     const step = STEPS[event.key]
 
     if (event.key === 'PageUp' || event.key === 'PageDown') {
-      onTurn(event.key === 'PageUp' ? -1 : 1)
+      goTo(sameDayIn(page.month + (event.key === 'PageUp' ? -1 : 1), date))
     } else if (step) {
-      const next = addDays(date, step)
-      if (isOnPage(next)) {
-        table.current?.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus()
-      }
+      goTo(addDays(date, step), step)
     } else {
       return
     }
@@ -43,6 +46,27 @@ export function MonthGrid({ page, today, selected, isHidden, onFocusDay, onOpenD
     event.preventDefault()
     event.stopPropagation()
   }
+
+  function goTo(date: IsoDate, step = 0) {
+    if (isOnPage(date)) {
+      table.current?.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus()
+    } else if (Math.abs(step) === 7) {
+      // A remote control has no Tab key, so the way up and down leads out of the month.
+      focusFirst(step < 0 ? '.bar button' : '.bottom-line button')
+    } else {
+      hasTurned.current = true
+      setFocused(date)
+      onTurn(monthOf(date) - page.month)
+    }
+  }
+
+  // The focus follows to the other month as soon as its days are there.
+  useEffect(() => {
+    if (hasTurned.current) {
+      hasTurned.current = false
+      focusDay()
+    }
+  })
 
   return (
     <section className={isHidden ? 'month-grid is-hidden' : 'month-grid'} aria-label="Takvim">

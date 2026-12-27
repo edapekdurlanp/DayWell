@@ -66,7 +66,10 @@ export default function Calendar3D(props: Props) {
       return
     }
 
-    const resize = () => created.resize(window.innerWidth, window.innerHeight)
+    const resize = () => {
+      const insetTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset-top')) || 0
+      created.resize(window.innerWidth, window.innerHeight, insetTop)
+    }
     resize()
     window.addEventListener('resize', resize)
     setCalendar(created)
@@ -84,7 +87,7 @@ export default function Calendar3D(props: Props) {
   useEffect(() => calendar?.select(selected), [calendar, selected])
   useEffect(() => calendar?.setPanelWidth(panelWidth), [calendar, panelWidth])
   useEffect(() => calendar?.setBackground(background), [calendar, background])
-  useEffect(() => calendar?.highlight(focused ? { kind: 'day', date: focused } : null), [calendar, focused])
+  useEffect(() => calendar?.focus(focused), [calendar, focused])
 
   function move(event: PointerEvent<HTMLElement>) {
     if (event.pointerType !== 'touch') {
@@ -118,7 +121,7 @@ export default function Calendar3D(props: Props) {
       // Everything on it is also in the month grid, which screen readers can read.
       aria-hidden="true"
       onPointerMove={move}
-      onPointerLeave={() => calendar?.highlight(null)}
+      onPointerLeave={() => calendar?.leave()}
       onPointerDown={(event) => (touchStart.current = event.pointerType === 'touch' ? event.clientX : null)}
       onPointerUp={(event) => event.button === 0 && release(event)}
     />

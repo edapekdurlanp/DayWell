@@ -40,6 +40,10 @@ export const firstDay = (month: Month): IsoDate => `${yearOf(month)}-${pad((mont
 export const daysIn = (month: Month) => daysBetween(firstDay(month), firstDay(month + 1))
 export const lastDay = (month: Month): IsoDate => addDays(firstDay(month + 1), -1)
 
+/** The 31st becomes the last day of a month that is shorter. */
+export const sameDayIn = (month: Month, date: IsoDate): IsoDate =>
+  addDays(firstDay(month), Math.min(dayOfMonth(date), daysIn(month)) - 1)
+
 /** "14:30" or "2026-12-29T14:30" to minutes since midnight. */
 export const minutesOf = (time: string) => Number(time.slice(-5, -3)) * 60 + Number(time.slice(-2))
 
