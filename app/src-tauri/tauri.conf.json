@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DayWell",
+  "version": "1.1.0",
   "identifier": "io.github.edapekdurlanp.daywell",
   "build": {
     "frontendDist": "../../web/dist",
