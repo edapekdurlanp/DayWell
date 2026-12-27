@@ -25,7 +25,7 @@ internal sealed class ReminderWorker(IServiceScopeFactory scopes, ReminderSignal
                 var next = await RunAsync(sender => sender.NextDueAsync(stoppingToken));
                 sleep = next - clock.GetUtcNow() is { } wait && wait < LongestSleep ? wait : LongestSleep;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(exception, "Reminders could not be processed");
             }

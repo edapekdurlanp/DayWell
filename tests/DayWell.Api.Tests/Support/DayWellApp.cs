@@ -22,6 +22,9 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
 
     protected virtual int CredentialsPerMinute => 100_000;
 
+    /// <summary>Usually off, because tests decide themselves when mails and reminders are sent.</summary>
+    protected virtual bool WorksInBackground => false;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -38,8 +41,11 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
 
         builder.ConfigureTestServices(services =>
         {
-            // Tests decide themselves when reminders are sent.
-            services.RemoveAll<IHostedService>();
+            if (!WorksInBackground)
+            {
+                services.RemoveAll<IHostedService>();
+            }
+
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IMailer>(Mailer);
 
@@ -85,18 +91,27 @@ public sealed class FakeMailer : IMailer
 
     public List<Mail> Sent { get; } = [];
 
-    public bool IsBroken { get; set; }
+    /// <summary>What sending ends with. Null if the mail arrives.</summary>
+    public Exception? Failure { get; set; }
 
-    /// <summary>How long sending takes.</summary>
-    public TimeSpan Delay { get; set; }
+    /// <summary>What happens while a mail is on its way.</summary>
+    public Func<Task> Meanwhile { get; set; } = () => Task.CompletedTask;
+
+    public void Reset()
+    {
+        Sent.Clear();
+        Failure = null;
+        Meanwhile = () => Task.CompletedTask;
+    }
 
     public async Task SendAsync(Mail mail, CancellationToken cancellation)
     {
-        await Task.Delay(Delay, cancellation);
+        var failure = Failure;
+        await Meanwhile();
 
-        if (IsBroken)
+        if (failure is not null)
         {
-            throw new InvalidOperationException("The mail server is down.");
+            throw failure;
         }
 
         lock (_lock)

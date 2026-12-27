@@ -17,19 +17,18 @@ public sealed class WarmUp(IServer server, IHostApplicationLifetime lifetime, IL
         await using var onStarted = lifetime.ApplicationStarted.Register(started.SetResult);
         await started.Task.WaitAsync(stoppingToken);
 
-        var address = server.Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.First();
-        using var http = new HttpClient { BaseAddress = new UriBuilder(address) { Host = "127.0.0.1" }.Uri };
-
         try
         {
+            var address = server.Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.First();
+            using var http = new HttpClient { BaseAddress = new UriBuilder(address) { Host = "127.0.0.1" }.Uri };
             using var demo = await http.PostAsJsonAsync("/api/account/demo", new { }, stoppingToken);
             demo.EnsureSuccessStatusCode();
             using var logout = await http.PostAsync("/api/account/logout", null, stoppingToken);
             logout.EnsureSuccessStatusCode();
         }
-        catch (HttpRequestException e)
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
-            log.LogWarning(e, "The warm-up failed, so the first guest has to wait a little.");
+            log.LogWarning(exception, "The warm-up failed, so the first guest has to wait a little.");
         }
     }
 }

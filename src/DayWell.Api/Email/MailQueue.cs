@@ -26,7 +26,7 @@ internal sealed class MailQueueWorker(MailQueue queue, IServiceScopeFactory scop
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<IMailer>().SendAsync(mail, stoppingToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(exception, "A mail could not be sent: {Subject}", mail.Subject);
             }

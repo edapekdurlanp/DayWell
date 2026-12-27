@@ -7,9 +7,7 @@ public abstract class ApiTest : IClassFixture<DayWellApp>
     {
         App = app;
         App.Clock.Now = DayWellApp.MondayMorning;
-        App.Mailer.Sent.Clear();
-        App.Mailer.IsBroken = false;
-        App.Mailer.Delay = TimeSpan.Zero;
+        App.Mailer.Reset();
         App.TakeQueuedMails();
     }
 

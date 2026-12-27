@@ -70,7 +70,7 @@ public sealed class ReminderSender(AppDbContext db, IMailer mailer, MailTexts te
             await mailer.SendAsync(mail, cancellation);
             return true;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!cancellation.IsCancellationRequested)
         {
             logger.LogWarning(exception, "A reminder could not be sent");
             return false;

@@ -82,12 +82,14 @@ public sealed class ReminderTests(DayWellApp app) : ApiTest(app), IAsyncLifetime
         Assert.Equal(0, await WaitingAsync());
     }
 
-    [Fact]
-    public async Task Sending_is_tried_again_with_growing_delays_and_then_given_up()
+    [Theory]
+    [InlineData(typeof(HttpRequestException))]
+    [InlineData(typeof(TaskCanceledException))] // This is how HttpClient reports a server that does not answer in time.
+    public async Task Sending_is_tried_again_with_growing_delays_and_then_given_up(Type failure)
     {
         var user = await ConfirmedUserAsync();
         await user.AddEventAsync("Dişçi", "04 18:00", "04 19:00", new { frequency = "daily" }, reminderMinutes: 480);
-        App.Mailer.IsBroken = true;
+        App.Mailer.Failure = (Exception)Activator.CreateInstance(failure)!;
 
         ItIsNow("04 10:00");
         foreach (var next in new[] { "04 10:01", "04 10:06", "04 10:21" })
@@ -101,7 +103,7 @@ public sealed class ReminderTests(DayWellApp app) : ApiTest(app), IAsyncLifetime
         Assert.Equal(1, await SendDueAsync());
         Assert.Equal(TestUser.Time("05 10:00"), await NextDueAsync());
 
-        App.Mailer.IsBroken = false;
+        App.Mailer.Failure = null;
         ItIsNow("05 10:00");
         await SendDueAsync();
         Assert.Single(App.Mailer.Sent);
@@ -113,7 +115,7 @@ public sealed class ReminderTests(DayWellApp app) : ApiTest(app), IAsyncLifetime
         var user = await ConfirmedUserAsync();
         await user.AddEventAsync("Dişçi", "04 09:00", "04 10:00", reminderMinutes: 30);
         await user.AddEventAsync("Toplantı", "04 09:00", "04 10:00", reminderMinutes: 30);
-        App.Mailer.Delay = TimeSpan.FromMilliseconds(300);
+        App.Mailer.Meanwhile = () => Task.Delay(300);
 
         ItIsNow("04 08:30");
         await Task.WhenAll(SendDueAsync(), SendDueAsync(), SendDueAsync());
@@ -153,6 +155,30 @@ public sealed class ReminderTests(DayWellApp app) : ApiTest(app), IAsyncLifetime
 
         await user.SendAsync(HttpMethod.Put, $"/api/events/{id}", TestUser.Event("Dişçi", "06 09:00", "06 10:00"));
         Assert.Equal(0, await WaitingAsync());
+    }
+
+    [Fact]
+    public async Task An_event_can_be_changed_while_its_reminder_goes_out()
+    {
+        var user = await ConfirmedUserAsync();
+        var id = await user.AddEventAsync("Dişçi", "04 09:00", "04 10:00", reminderMinutes: 30);
+        var change = Task.CompletedTask;
+
+        App.Mailer.Meanwhile = async () =>
+        {
+            change = user.SendAsync(HttpMethod.Put, $"/api/events/{id}", TestUser.Event("Dişçi", "05 09:00", "05 10:00", reminderMinutes: 30));
+
+            while (!change.IsCompleted && !await IsSomeoneWaitingForALockAsync())
+            {
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+        };
+
+        ItIsNow("04 08:30");
+        Assert.Equal(1, await SendDueAsync());
+        await change;
+
+        Assert.Equal(TestUser.Time("05 08:30"), await NextDueAsync());
     }
 
     [Fact]
@@ -199,6 +225,12 @@ public sealed class ReminderTests(DayWellApp app) : ApiTest(app), IAsyncLifetime
 
         return count;
     });
+
+    private Task<bool> IsSomeoneWaitingForALockAsync() => App.WithDatabaseAsync(db => db.Database
+        .SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock') AS "Value"
+            """)
+        .SingleAsync(TestContext.Current.CancellationToken));
 
     private Task<int> WaitingAsync() => App.WithDatabaseAsync(db => db.Reminders.CountAsync());
 

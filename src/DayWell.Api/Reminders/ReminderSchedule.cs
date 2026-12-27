@@ -2,6 +2,7 @@ using DayWell.Api.Calendars;
 using DayWell.Api.Common;
 using DayWell.Api.Data;
 using DayWell.Api.Events;
+using Microsoft.EntityFrameworkCore;
 
 namespace DayWell.Api.Reminders;
 
@@ -10,7 +11,11 @@ public sealed class ReminderSchedule(AppDbContext db, TimeProvider clock)
 {
     public async Task UpdateAsync(CalendarEvent calendarEvent, UserCalendar calendar, CancellationToken cancellation)
     {
-        var row = await db.Reminders.FindAsync([calendarEvent.Id], cancellation);
+        // If the reminder is going out at this moment, its row is about to change or to disappear. The lock waits for that.
+        var rows = await db.Reminders
+            .FromSql($"SELECT * FROM event_reminders WHERE event_id = {calendarEvent.Id} FOR UPDATE")
+            .ToListAsync(cancellation);
+        var row = rows.SingleOrDefault();
         var next = Next(calendarEvent, calendar.TimeZone, clock.GetUtcNow());
 
         if (next is null)
