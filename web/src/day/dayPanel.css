@@ -1,0 +1,20 @@
+.panel-frame .day-summary {
+  margin-bottom: 8px;
+}
+
+.day-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.day-actions .button {
+  flex: 1;
+}
+
+.day-actions .button.is-primary {
+  flex-basis: 100%;
+  padding: 15px;
+}

@@ -1,0 +1,201 @@
+.button {
+  padding: 13px 15px;
+  border-radius: 9px;
+  background: #17181c0f;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.button:hover {
+  background: #17181c1f;
+}
+
+.button.is-primary {
+  background: var(--ink);
+  color: #fff;
+}
+
+.button.is-primary:hover {
+  background: #33353c;
+}
+
+.button.is-mint {
+  background: var(--mint);
+  color: var(--ink);
+}
+
+.button.is-mint:hover {
+  background: #8fdfc3;
+}
+
+.button.is-danger {
+  background: none;
+  color: var(--red);
+}
+
+.button.is-danger:hover {
+  background: #c92f2714;
+}
+
+.button.is-quiet {
+  flex: none;
+  padding: 10px 13px;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.link {
+  padding: 4px 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:is(button, input, select, summary):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field > span,
+.choice > legend {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.field small {
+  color: var(--grey);
+  font-size: 13.5px;
+}
+
+.field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid #17181c73;
+  border-radius: 9px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel-frame > .choice {
+  margin-top: 14px;
+}
+
+.choice > legend {
+  padding: 0;
+  margin-bottom: 5px;
+}
+
+.choice > div {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #17181c12;
+}
+
+.choice label {
+  position: relative;
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The real control lies over its label, so it can be clicked and focused as usual. */
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.choice label:has(:checked) {
+  background: var(--ink);
+  color: #fff;
+}
+
+.choice label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.choice label:has(:disabled) {
+  cursor: default;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.form-error {
+  margin: 0;
+  color: var(--red);
+  font-weight: 600;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.danger {
+  margin-top: 20px;
+}
+
+.danger summary {
+  width: fit-content;
+  color: var(--red);
+  font-weight: 600;
+  cursor: pointer;
+}

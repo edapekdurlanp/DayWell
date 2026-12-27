@@ -1,0 +1,174 @@
+/* Only the hours scroll. What stands above and below them stays in sight. */
+.timeline {
+  flex: 1;
+  display: flex;
+  min-height: 180px;
+  margin: 0 -8px;
+  padding: 10px 8px;
+  overflow-y: auto;
+}
+
+.hours {
+  --gutter: 54px;
+
+  position: relative;
+  flex: 1;
+  min-height: calc(var(--hours) * 40px);
+}
+
+.hour {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+}
+
+.hour span {
+  position: absolute;
+  top: -9px;
+  left: 0;
+  padding-right: 8px;
+  background: var(--paper);
+  color: var(--grey);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.hour:hover::after {
+  position: absolute;
+  inset: 1px 0 1px var(--gutter);
+  border-radius: 7px;
+  background: #17181c0a;
+  content: '';
+}
+
+/* Items at the same time share the width. */
+.item {
+  --width: calc((100% - var(--gutter)) / var(--columns, 1));
+
+  position: absolute;
+  left: calc(var(--gutter) + var(--width) * var(--column, 0));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(var(--width) - 2px);
+  padding: 0 12px;
+  border: 1px solid var(--paper);
+  border-width: 1px 0;
+  border-radius: 8px;
+  background-clip: padding-box;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    top 0.65s cubic-bezier(0.3, 0.85, 0.25, 1), height 0.65s cubic-bezier(0.3, 0.85, 0.25, 1), left 0.4s, width 0.4s;
+}
+
+.item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item small {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.item:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.item.is-short {
+  font-size: 11.5px;
+}
+
+.item.is-short small {
+  font-size: 11.5px;
+}
+
+.item.is-event {
+  background-color: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.item.is-task {
+  background-color: var(--mint);
+}
+
+.item.is-break {
+  background-color: #17181c0d;
+  color: var(--grey);
+  pointer-events: none;
+}
+
+.item.is-proposed {
+  outline: 2px dashed var(--mint-dark);
+  outline-offset: -3px;
+  background-color: var(--mint-light);
+}
+
+.item.is-in-conflict {
+  box-shadow: inset 0 0 0 2.5px var(--red);
+}
+
+.item.is-past.is-task {
+  background-color: var(--mint-light);
+}
+
+.item.is-done {
+  background-color: #17181c12;
+  color: var(--grey);
+  text-decoration: line-through;
+}
+
+.item.can-drag {
+  cursor: grab;
+}
+
+.item.is-dragged {
+  z-index: 1;
+  box-shadow: 0 6px 18px #17181c40;
+  cursor: grabbing;
+  transition: none;
+}
+
+.item:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.now {
+  position: absolute;
+  right: 0;
+  left: var(--gutter);
+  height: 2px;
+  margin-top: -1px;
+  background: var(--red);
+  pointer-events: none;
+}
+
+.now::before {
+  position: absolute;
+  top: -4px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+  content: '';
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
+}

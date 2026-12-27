@@ -1,0 +1,54 @@
+.tasks {
+  margin: 8px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.task {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 0;
+  background: none;
+  text-align: left;
+}
+
+.task b {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.task span {
+  color: var(--grey);
+  font-size: 14px;
+}
+
+button.task:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.task .is-late {
+  color: var(--red);
+  font-weight: 650;
+}
+
+.completed {
+  margin-top: 22px;
+}
+
+.completed summary {
+  padding: 6px 0;
+  font-weight: 650;
+  cursor: pointer;
+}

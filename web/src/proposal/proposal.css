@@ -1,0 +1,44 @@
+.proposal {
+  flex: none;
+  margin-top: 16px;
+  padding: 14px 16px 15px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.proposal p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.proposal dl {
+  max-height: 150px;
+  margin: 0 0 12px;
+  overflow-y: auto;
+}
+
+.proposal dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 1px 0;
+}
+
+.proposal dd {
+  flex: none;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.proposal .button:not(.is-mint) {
+  background: #ffffff26;
+}
+
+.proposal .button:not(.is-mint):hover {
+  background: #ffffff3d;
+}
+
+.proposal .button:focus-visible {
+  outline-color: #fff;
+}

@@ -1,0 +1,71 @@
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  background: var(--paper);
+  box-shadow: -16px 0 44px #0d3f6347;
+  transform: translateX(104%);
+  visibility: hidden;
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.55s;
+}
+
+/* Visible from the first moment, or it could not take the focus. */
+.panel.is-open {
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.panel-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 24px 18px;
+  overflow-y: auto;
+}
+
+.panel-frame > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+
+.panel-frame h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 750;
+  font-stretch: 116%;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* It gets the focus so that screen readers start here, not because it can be used. */
+.panel-frame h2:focus {
+  outline: none;
+}
+
+.panel-frame h3 {
+  margin: 28px 0 10px;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.panel-frame p {
+  margin: 0 0 12px;
+}
+
+/* Phones, upright and on their side */
+@media (max-width: 700px), (max-height: 500px) {
+  .panel {
+    width: 100%;
+  }
+
+  .panel-frame {
+    padding: 16px 16px 14px;
+  }
+}
