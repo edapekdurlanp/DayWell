@@ -105,4 +105,4 @@ DayWell is a web calendar that plans your day. You enter fixed events and tasks 
 
 ## Haklar
 
-© 2026 Eda Pekdurlan. Tüm hakları saklıdır. Kod okunması için burada; izinsiz kopyalanamaz, değiştirilemez, yayınlanamaz ve ticari olarak kullanılamaz. Ayrıntısı [LICENSE](LICENSE) dosyasında.
+© 2026 Eda Pekdurlan. Tüm hakları saklıdır. Kod okunması için burada; izinsiz kopyalanamaz, değiştirilemez, yayınlanamaz ve ticari olarak kullanılamaz. Ayrıntısı [LICENSE](LICENSE) dosyasında. Kullanılan paketler kendi lisanslarına tabidir, arayüzdekilerin listesi çalışan uygulamada `/licenses.md` adresinde.

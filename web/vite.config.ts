@@ -12,6 +12,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
     // three.js is a file of its own, loaded after the page is on the screen. It cannot be made smaller.
     chunkSizeWarningLimit: 600,
+    // The licenses of the packages in these files ask to be passed on with them.
+    license: { fileName: 'licenses.md' },
   },
   test: { environment: 'node' },
 })
