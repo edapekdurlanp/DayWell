@@ -1,6 +1,6 @@
 using DayWell.Planning;
 
-namespace DayWell.Api.Common;
+namespace DayWell.Core.Common;
 
 /// <summary>The API writes weekdays as ISO numbers: 1 is Monday, 7 is Sunday.</summary>
 public static class WeekdayNumbers

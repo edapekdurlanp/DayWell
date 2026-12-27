@@ -3,12 +3,16 @@ using DayWell.Api.Tests.Support;
 
 namespace DayWell.Api.Tests;
 
-public sealed class BlockTests(DayWellApp app) : ApiTest(app)
+public sealed class BlockTestsOnTheServer(DayWellApp place) : BlockTests(place), IClassFixture<DayWellApp>;
+
+public sealed class BlockTestsInAnApp(OfflineApp place) : BlockTests(place), IClassFixture<OfflineApp>;
+
+public abstract class BlockTests(ICalendarPlace place) : CalendarTest(place)
 {
     [Fact]
     public async Task A_moved_block_is_pinned_and_other_tasks_are_planned_around_it()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 120, "08");
 
         await MoveAsync(user, "Rapor 04 09:00-11:00", "2027-01-04T13:30");
@@ -25,7 +29,7 @@ public sealed class BlockTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task An_unpinned_block_stays_until_there_is_a_reason_to_move_it()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 60, "08");
         var id = await MoveAsync(user, "Rapor 04 09:00-10:00", "2027-01-05T16:00");
 
@@ -38,7 +42,7 @@ public sealed class BlockTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task A_block_that_did_not_happen_is_planned_again()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 60, "08");
         var id = await user.BlockIdAsync("Rapor 04 09:00-10:00");
 
@@ -53,7 +57,7 @@ public sealed class BlockTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task A_past_block_can_be_moved_to_a_later_time_but_nothing_can_be_moved_into_the_past()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 60, "08");
         ItIsNow("04 14:20");
         var id = await user.BlockIdAsync("Rapor 04 09:00-10:00");
@@ -72,7 +76,7 @@ public sealed class BlockTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task The_history_of_a_completed_task_cannot_be_changed()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var task = await user.AddTaskAsync("Rapor", 60, "08");
         var id = await user.BlockIdAsync("Rapor 04 09:00-10:00");
         ItIsNow("04 14:00");
@@ -85,8 +89,8 @@ public sealed class BlockTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Nobody_can_change_the_blocks_of_someone_else()
     {
-        var owner = await TestUser.RegisterAsync(App);
-        var stranger = await TestUser.RegisterAsync(App);
+        var owner = await NewUserAsync();
+        var stranger = await NewUserAsync();
         await owner.AddTaskAsync("Rapor", 60, "06");
         var id = await owner.BlockIdAsync("Rapor 04 09:00-10:00");
         ItIsNow("04 14:00");

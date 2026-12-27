@@ -1,4 +1,4 @@
-namespace DayWell.Api.Common;
+namespace DayWell.Core.Common;
 
 public static class TimeZones
 {

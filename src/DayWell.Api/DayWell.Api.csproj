@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DayWell.Planning\DayWell.Planning.csproj" />
+    <ProjectReference Include="..\DayWell.Core\DayWell.Core.csproj" />
   </ItemGroup>
 
 </Project>

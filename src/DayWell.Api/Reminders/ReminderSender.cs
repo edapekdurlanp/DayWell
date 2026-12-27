@@ -1,6 +1,6 @@
-using DayWell.Api.Common;
 using DayWell.Api.Data;
 using DayWell.Api.Email;
+using DayWell.Core.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace DayWell.Api.Reminders;
@@ -16,8 +16,8 @@ public sealed class ReminderSender(AppDbContext db, IMailer mailer, MailTexts te
     /// <summary>When the next mail goes out. Reminders for addresses that are not confirmed are due as well, but are not sent.</summary>
     public async Task<DateTimeOffset?> NextMailAsync(CancellationToken cancellation) => await db.Users
         .Where(user => user.EmailConfirmed)
-        .Join(db.Events, user => user.Id, calendarEvent => calendarEvent.UserId, (_, calendarEvent) => calendarEvent.Id)
-        .Join(db.Reminders, id => id, reminder => reminder.EventId, (_, reminder) => (DateTimeOffset?)reminder.DueAt)
+        .SelectMany(user => user.Calendar.Events)
+        .Join(db.Reminders, calendarEvent => calendarEvent.Id, reminder => reminder.EventId, (_, reminder) => (DateTimeOffset?)reminder.DueAt)
         .MinAsync(cancellation);
 
     /// <summary>
@@ -39,7 +39,8 @@ public sealed class ReminderSender(AppDbContext db, IMailer mailer, MailTexts te
         }
 
         var calendarEvent = await db.Events.Include(e => e.Exceptions).SingleAsync(e => e.Id == reminder.EventId, cancellation);
-        var user = await db.Users.Include(u => u.Calendar).SingleAsync(u => u.Id == calendarEvent.UserId, cancellation);
+        var userId = db.Entry(calendarEvent).Property<Guid>(AppDbContext.UserId).CurrentValue;
+        var user = await db.Users.Include(u => u.Calendar).SingleAsync(u => u.Id == userId, cancellation);
         var zone = user.Calendar.TimeZone;
 
         var day = DateOnly.FromDateTime(reminder.OccurrenceStart);

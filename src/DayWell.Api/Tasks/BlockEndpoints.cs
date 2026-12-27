@@ -1,9 +1,8 @@
 using System.Security.Claims;
 using DayWell.Api.Calendars;
 using DayWell.Api.Common;
-using DayWell.Api.Data;
+using DayWell.Core.Tasks;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.EntityFrameworkCore;
 
 namespace DayWell.Api.Tasks;
 
@@ -21,87 +20,18 @@ public static class BlockEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    private static Task<Results<NoContent, ProblemHttpResult>> Move(
-        Guid id,
-        MoveBlockRequest request,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        TimeProvider clock,
-        CancellationToken cancellation) =>
-        ChangeAsync(
-            id,
-            user,
-            db,
-            calendars,
-            (calendar, block) =>
-            {
-                // Minutes in the past count as done, so a block can only be moved ahead of now.
-                if (request.Start < calendar.Now(clock))
-                {
-                    return Problems.Conflict("time_has_passed", "This time has already passed.");
-                }
+    private static async Task<Results<NoContent, ProblemHttpResult>> Move(
+        Guid id, MoveBlockRequest request, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.MoveBlock(id, request, change), cancellation))
+        .OrNoContent();
 
-                (block.Start, block.End, block.IsPinned) = (request.Start, request.Start.AddMinutes(block.Range.Minutes), true);
-                return null;
-            },
-            cancellation);
+    private static async Task<Results<NoContent, ProblemHttpResult>> Unpin(
+        Guid id, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.UnpinBlock(id, change), cancellation))
+        .OrNoContent();
 
-    private static Task<Results<NoContent, ProblemHttpResult>> Unpin(
-        Guid id, ClaimsPrincipal user, AppDbContext db, CalendarWriter calendars, CancellationToken cancellation) =>
-        ChangeAsync(
-            id,
-            user,
-            db,
-            calendars,
-            (_, block) =>
-            {
-                block.IsPinned = false;
-                return null;
-            },
-            cancellation);
-
-    private static Task<Results<NoContent, ProblemHttpResult>> Discard(
-        Guid id, ClaimsPrincipal user, AppDbContext db, CalendarWriter calendars, TimeProvider clock, CancellationToken cancellation) =>
-        ChangeAsync(
-            id,
-            user,
-            db,
-            calendars,
-            (calendar, block) =>
-            {
-                if (block.Start > calendar.Now(clock))
-                {
-                    return Problems.Conflict("block_not_started", "This block has not started yet.");
-                }
-
-                db.Blocks.Remove(block);
-                return null;
-            },
-            cancellation);
-
-    /// <param name="change">Returns a problem if the change is not possible.</param>
-    private static Task<Results<NoContent, ProblemHttpResult>> ChangeAsync(
-        Guid id,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        Func<UserCalendar, PlanBlock, ProblemHttpResult?> change,
-        CancellationToken cancellation) =>
-        calendars.ChangeAsync<Results<NoContent, ProblemHttpResult>>(
-            user.Id(),
-            async calendar =>
-            {
-                // Blocks of a completed task are its history and stay as they are.
-                var block = await db.Blocks.SingleOrDefaultAsync(
-                    b => b.Id == id && b.Task.UserId == calendar.UserId && b.Task.CompletedAt == null, cancellation);
-
-                if (block is null)
-                {
-                    return Problems.NotFound();
-                }
-
-                return change(calendar, block) is { } problem ? problem : TypedResults.NoContent();
-            },
-            cancellation);
+    private static async Task<Results<NoContent, ProblemHttpResult>> Discard(
+        Guid id, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.DiscardBlock(id, change), cancellation))
+        .OrNoContent();
 }

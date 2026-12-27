@@ -2,6 +2,7 @@ using DayWell.Api.Accounts;
 using DayWell.Api.Calendars;
 using DayWell.Api.Common;
 using DayWell.Api.Data;
+using DayWell.Api.Devices;
 using DayWell.Api.Email;
 using DayWell.Api.Events;
 using DayWell.Api.Plans;
@@ -17,10 +18,10 @@ builder.AddReminders();
 builder.AddApiConventions();
 builder.AddApiDocument();
 builder.AddRateLimits();
+builder.AddAppOrigins();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SiteAddress>();
-builder.Services.AddScoped<PlanService>();
 builder.Services.AddScoped<CalendarWriter>();
 
 if (builder.Environment.IsProduction())
@@ -36,6 +37,7 @@ app.UseExceptionHandler();
 app.UseHsts();
 app.UseStatusCodePages();
 app.UseSecurityHeaders();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -48,6 +50,7 @@ api.MapEvents();
 api.MapTasks();
 api.MapBlocks();
 api.MapProposals();
+api.MapDevices();
 
 // Does not ask the database, so a monitor that calls it does not keep a sleeping database awake.
 app.MapGet("/health", () => "ok").ExcludeFromDescription();

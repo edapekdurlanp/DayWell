@@ -3,12 +3,16 @@ using DayWell.Api.Tests.Support;
 
 namespace DayWell.Api.Tests;
 
-public sealed class SettingsTests(DayWellApp app) : ApiTest(app)
+public sealed class SettingsTestsOnTheServer(DayWellApp place) : SettingsTests(place), IClassFixture<DayWellApp>;
+
+public sealed class SettingsTestsInAnApp(OfflineApp place) : SettingsTests(place), IClassFixture<OfflineApp>;
+
+public abstract class SettingsTests(ICalendarPlace place) : CalendarTest(place)
 {
     [Fact]
     public async Task New_hours_apply_to_new_tasks_and_only_propose_to_move_old_ones()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 60, "08");
 
         await user.SendAsync(HttpMethod.Put, "/api/settings", Settings(dayStart: "18:00", dayEnd: "00:00", planDays: [2, 4]));
@@ -23,7 +27,7 @@ public sealed class SettingsTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Settings_are_returned_as_they_were_saved()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var defaults = await user.GetAsync("/api/settings");
         Assert.Equal("Europe/Istanbul", defaults.GetProperty("timeZone").GetString());
         Assert.Equal("09:00", defaults.GetProperty("dayStart").GetString());
@@ -51,7 +55,7 @@ public sealed class SettingsTests(DayWellApp app) : ApiTest(app)
     [MemberData(nameof(InvalidSettings), DisableDiscoveryEnumeration = true)]
     public async Task Invalid_settings_are_refused(string reason, object settings)
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
 
         Assert.True((HttpStatusCode.BadRequest, "invalid_request") == await user.FailAsync(HttpMethod.Put, "/api/settings", settings), reason);
     }
@@ -59,7 +63,7 @@ public sealed class SettingsTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task A_refusal_names_the_fields_like_the_request_does()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
 
         using var settings = await user.TrySendAsync(HttpMethod.Put, "/api/settings", Settings(dayStart: "18:00", dayEnd: "09:00"));
         using var series = await user.TrySendAsync(

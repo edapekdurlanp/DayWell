@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Web;
+using DayWell.Api.Data;
 using DayWell.Api.Email;
 using DayWell.Api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
@@ -155,9 +156,8 @@ public sealed class AccountTests(DayWellApp app) : ApiTest(app)
     private Task<int> RowsOfAsync(Guid userId) => App.WithDatabaseAsync(async db =>
         await db.Users.CountAsync(u => u.Id == userId)
         + await db.Calendars.CountAsync(c => c.UserId == userId)
-        + await db.Events.CountAsync(e => e.UserId == userId)
-        + await db.Tasks.CountAsync(t => t.UserId == userId)
-        + await db.Blocks.CountAsync(b => b.Task.UserId == userId));
+        + await db.Events.Of(userId).CountAsync()
+        + await db.Tasks.Of(userId).CountAsync());
 
     private static (string User, string Token) ReadLink(Mail mail, string page)
     {

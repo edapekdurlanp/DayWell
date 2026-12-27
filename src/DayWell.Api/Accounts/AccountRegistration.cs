@@ -1,4 +1,6 @@
 using DayWell.Api.Data;
+using DayWell.Api.Devices;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 
@@ -6,6 +8,8 @@ namespace DayWell.Api.Accounts;
 
 public static class AccountRegistration
 {
+    private const string CookieOrToken = "CookieOrToken";
+
     public static void AddAccounts(this IHostApplicationBuilder builder)
     {
         builder.Services
@@ -25,7 +29,12 @@ public static class AccountRegistration
             .AddSignInManager()
             .AddDefaultTokenProviders();
 
-        builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+        // A browser has a cookie, an app sends a token. Everything behind this works the same for both.
+        builder.Services.AddAuthentication(CookieOrToken)
+            .AddPolicyScheme(CookieOrToken, null, options => options.ForwardDefaultSelector = context =>
+                context.Request.Headers.Authorization.Count > 0 ? DeviceAuthentication.SchemeName : IdentityConstants.ApplicationScheme)
+            .AddScheme<AuthenticationSchemeOptions, DeviceAuthentication>(DeviceAuthentication.SchemeName, null)
+            .AddIdentityCookies();
         builder.Services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "daywell";
@@ -35,6 +44,7 @@ public static class AccountRegistration
             options.ExpireTimeSpan = TimeSpan.FromDays(30);
         });
         builder.Services.AddAuthorization();
+        builder.Services.AddScoped<PasswordCheck>();
 
         builder.Services.AddDataProtection().SetApplicationName("DayWell").PersistKeysToDbContext<AppDbContext>();
     }

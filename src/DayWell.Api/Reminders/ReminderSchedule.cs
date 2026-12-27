@@ -1,7 +1,7 @@
-using DayWell.Api.Calendars;
-using DayWell.Api.Common;
 using DayWell.Api.Data;
-using DayWell.Api.Events;
+using DayWell.Core;
+using DayWell.Core.Common;
+using DayWell.Core.Events;
 using Microsoft.EntityFrameworkCore;
 
 namespace DayWell.Api.Reminders;

@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using DayWell.Api.Common;
+using DayWell.Core.Common;
 using DayWell.Planning;
 
-namespace DayWell.Api.Events;
+namespace DayWell.Core.Events;
 
 /// <param name="Repeat">Null for an event that happens once.</param>
 /// <param name="ReminderMinutes">How long before the start to send a mail, null for no reminder.</param>
@@ -15,8 +15,6 @@ public sealed record EventRequest(
 {
     /// <summary>A reminder is not sent once the event has begun, so it needs some minutes to arrive.</summary>
     public const int MinReminder = 5;
-
-    public const int MaxInterval = 30;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
@@ -41,18 +39,6 @@ public sealed record EventRequest(
             yield return new ValidationResult("The weekdays must include the day of the first event.", [nameof(Repeat)]);
         }
     }
-
-    public void CopyTo(CalendarEvent calendarEvent)
-    {
-        calendarEvent.Title = Title.Trim();
-        calendarEvent.Start = Start;
-        calendarEvent.End = End;
-        calendarEvent.Frequency = Repeat?.Frequency ?? Frequency.Once;
-        calendarEvent.Interval = Repeat?.Interval ?? 1;
-        calendarEvent.Weekdays = Repeat is { Frequency: Frequency.Weekly, Weekdays: { } weekdays } ? weekdays.ToWeekdays() : Weekdays.None;
-        calendarEvent.Until = Repeat?.Until;
-        calendarEvent.ReminderMinutes = ReminderMinutes;
-    }
 }
 
 /// <param name="Interval">2 with "weekly" means every other week.</param>
@@ -60,10 +46,12 @@ public sealed record EventRequest(
 /// <param name="Until">The last day on which the event may start.</param>
 public sealed record Repeat(
     Frequency Frequency,
-    [Range(1, EventRequest.MaxInterval)] int Interval = 1,
+    [Range(1, Repeat.MaxInterval)] int Interval = 1,
     [MaxLength(7)] int[]? Weekdays = null,
     [CalendarDate] DateOnly? Until = null) : IValidatableObject
 {
+    public const int MaxInterval = 30;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
         if (Frequency == Frequency.Once)
@@ -88,15 +76,11 @@ public sealed record OccurrenceRequest(
 
 public sealed record EventResponse(Guid Id, string Title, DateTime Start, DateTime End, Repeat? Repeat, int? ReminderMinutes)
 {
-    public static EventResponse From(CalendarEvent calendarEvent) => new(
-        calendarEvent.Id,
-        calendarEvent.Title,
-        calendarEvent.Start,
-        calendarEvent.End,
-        calendarEvent.Repeats
-            ? new Repeat(calendarEvent.Frequency, calendarEvent.Interval, calendarEvent.Weekdays.ToNumbers(), calendarEvent.Until)
-            : null,
-        calendarEvent.ReminderMinutes);
+    public static EventResponse From(CalendarEvent calendarEvent)
+    {
+        var (title, start, end, repeat, reminderMinutes) = calendarEvent.Details;
+        return new EventResponse(calendarEvent.Id, title, start, end, repeat, reminderMinutes);
+    }
 }
 
 internal static class Duration

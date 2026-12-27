@@ -3,7 +3,11 @@ using DayWell.Api.Tests.Support;
 
 namespace DayWell.Api.Tests;
 
-public sealed class ProposalTests(DayWellApp app) : ApiTest(app)
+public sealed class ProposalTestsOnTheServer(DayWellApp place) : ProposalTests(place), IClassFixture<DayWellApp>;
+
+public sealed class ProposalTestsInAnApp(OfflineApp place) : ProposalTests(place), IClassFixture<OfflineApp>;
+
+public abstract class ProposalTests(ICalendarPlace place) : CalendarTest(place)
 {
     [Fact]
     public async Task Nothing_moves_until_the_user_agrees()
@@ -102,7 +106,7 @@ public sealed class ProposalTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Deleting_the_event_takes_the_question_back()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 60, "06");
         var meeting = await user.AddEventAsync("Toplantı", "04 09:00", "04 10:00");
         Assert.NotNull(await user.ProposalAsync());
@@ -116,7 +120,7 @@ public sealed class ProposalTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Minutes_that_lose_their_place_without_a_new_one_are_named()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddTaskAsync("Rapor", 60, "04");
         await user.AddEventAsync("Fuar", "04 08:00", "04 22:00");
 
@@ -132,7 +136,7 @@ public sealed class ProposalTests(DayWellApp app) : ApiTest(app)
     public async Task Nobody_can_answer_for_someone_else()
     {
         var owner = await UserWithConflictAsync();
-        var stranger = await TestUser.RegisterAsync(App);
+        var stranger = await NewUserAsync();
         var proposal = (await owner.ProposalAsync())!;
 
         foreach (var answer in new[] { "apply", "decline", "undo" })
@@ -147,7 +151,7 @@ public sealed class ProposalTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Requests_that_arrive_together_do_not_plan_the_same_time_twice()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
 
         await Task.WhenAll(Enumerable.Range(1, 12).Select(i => user.AddTaskAsync($"İş {i}", 60, "05")));
 
@@ -162,7 +166,7 @@ public sealed class ProposalTests(DayWellApp app) : ApiTest(app)
     /// <summary>"Rapor" is planned from 13:00 to 15:00, then a meeting takes the second hour.</summary>
     private async Task<TestUser> UserWithConflictAsync()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddEventAsync("Ders", "04 09:00", "04 12:00");
         await user.AddTaskAsync("Rapor", 120, "06");
         await user.AddEventAsync("Toplantı", "04 14:00", "04 15:00");

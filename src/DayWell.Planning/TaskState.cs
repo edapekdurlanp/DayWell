@@ -7,6 +7,7 @@ internal sealed class TaskState
     {
         Task = task;
         DeadlineEnd = task.Deadline.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        IsOverdue = DeadlineEnd <= start;
 
         var doneOrPinned = 0;
         var movable = new List<TimeRange>();
@@ -40,6 +41,9 @@ internal sealed class TaskState
     public PlanTask Task { get; }
 
     public DateTime DeadlineEnd { get; }
+
+    /// <summary>There is no time left before the deadline, so nothing can be planned for this task any more.</summary>
+    public bool IsOverdue { get; }
 
     /// <summary>Minutes that are neither done nor pinned.</summary>
     public int Need { get; }

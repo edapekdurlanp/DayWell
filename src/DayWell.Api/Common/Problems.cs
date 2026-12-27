@@ -1,25 +1,22 @@
+using DayWell.Core;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace DayWell.Api.Common;
 
-/// <summary>Errors a client can react to. The code never changes; the title is for people reading the response.</summary>
+/// <summary>Turns what the calendar or an account objects to into an HTTP response.</summary>
 public static class Problems
 {
-    public static ProblemHttpResult NotFound() =>
-        Problem(StatusCodes.Status404NotFound, "not_found", "There is no such item in your calendar.");
+    public static ProblemHttpResult ToResult(this Problem problem) => TypedResults.Problem(
+        statusCode: problem.Status, title: problem.Title, extensions: new Dictionary<string, object?> { ["code"] = problem.Code });
 
-    public static ProblemHttpResult LimitReached(string title) =>
-        Problem(StatusCodes.Status409Conflict, "limit_reached", title);
+    /// <summary>For changes that have nothing to answer if they work.</summary>
+    public static Results<NoContent, ProblemHttpResult> OrNoContent(this Problem? problem) =>
+        problem is null ? TypedResults.NoContent() : problem.ToResult();
 
-    public static ProblemHttpResult Conflict(string code, string title) =>
-        Problem(StatusCodes.Status409Conflict, code, title);
+    public static ProblemHttpResult Conflict(string code, string title) => Problem.Conflict(code, title).ToResult();
 
     public static ProblemHttpResult Unauthorized(string code, string title) =>
-        Problem(StatusCodes.Status401Unauthorized, code, title);
+        new Problem(StatusCodes.Status401Unauthorized, code, title).ToResult();
 
-    public static ProblemHttpResult Invalid(string code, string title) =>
-        Problem(StatusCodes.Status400BadRequest, code, title);
-
-    private static ProblemHttpResult Problem(int status, string code, string title) =>
-        TypedResults.Problem(statusCode: status, title: title, extensions: new Dictionary<string, object?> { ["code"] = code });
+    public static ProblemHttpResult Invalid(string code, string title) => Problem.Invalid(code, title).ToResult();
 }

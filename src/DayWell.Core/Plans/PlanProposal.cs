@@ -1,4 +1,4 @@
-namespace DayWell.Api.Plans;
+namespace DayWell.Core.Plans;
 
 public enum ProposalStatus
 {
@@ -18,9 +18,7 @@ public enum ProposalStatus
 /// </summary>
 public sealed class PlanProposal
 {
-    public Guid Id { get; init; } = Guid.CreateVersion7();
-
-    public required Guid UserId { get; init; }
+    public required Guid Id { get; init; }
 
     public ProposalStatus Status { get; set; }
 

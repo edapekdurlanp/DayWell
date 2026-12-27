@@ -1,8 +1,36 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DayWell.Core.Plans;
+using DayWell.Planning;
 
-namespace DayWell.Api.Common;
+namespace DayWell.Core.Common;
+
+/// <summary>How requests and answers look as JSON. The server and the installed apps use the same rules.</summary>
+public static class JsonFormats
+{
+    public static void UseCalendarFormats(this JsonSerializerOptions json)
+    {
+        json.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        json.PropertyNameCaseInsensitive = true;
+        json.NumberHandling = JsonNumberHandling.Strict;
+        json.RespectNullableAnnotations = true;
+        json.RespectRequiredConstructorParameters = true;
+        json.Converters.Add(ByName<Frequency>());
+        json.Converters.Add(ByName<Priority>());
+        json.Converters.Add(ByName<ProposalStatus>());
+        json.Converters.Add(new LocalDateTimeConverter());
+        json.Converters.Add(new TimeOfDayConverter());
+    }
+
+    /// <summary>"Repeat.Until" is called "repeat.until" in a request.</summary>
+    public static string NameInJson(string path) =>
+        string.Join('.', path.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
+
+    private static JsonStringEnumConverter<T> ByName<T>()
+        where T : struct, Enum =>
+        new(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
+}
 
 /// <summary>
 /// Wall-clock times travel as "2026-12-29T14:00", without an offset. Anything with an offset is refused,

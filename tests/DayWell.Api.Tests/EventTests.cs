@@ -3,12 +3,16 @@ using DayWell.Api.Tests.Support;
 
 namespace DayWell.Api.Tests;
 
-public sealed class EventTests(DayWellApp app) : ApiTest(app)
+public sealed class EventTestsOnTheServer(DayWellApp place) : EventTests(place), IClassFixture<DayWellApp>;
+
+public sealed class EventTestsInAnApp(OfflineApp place) : EventTests(place), IClassFixture<OfflineApp>;
+
+public abstract class EventTests(ICalendarPlace place) : CalendarTest(place)
 {
     [Fact]
     public async Task An_event_can_be_added_changed_and_deleted()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var id = await user.AddEventAsync("  Dişçi ", "05 15:00", "05 16:00", reminderMinutes: 60);
 
         var saved = await user.GetAsync($"/api/events/{id}");
@@ -28,7 +32,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task A_series_is_shown_on_every_date_and_keeps_its_rule()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var repeat = new { frequency = "weekly", interval = 1, weekdays = new[] { 1, 3 }, until = "2027-01-13" };
         var id = await user.AddEventAsync("Ders", "04 09:00", "04 12:00", repeat);
 
@@ -45,7 +49,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Single_dates_of_a_series_can_be_changed_and_cancelled()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var id = await user.AddEventAsync("Ders", "04 09:00", "04 12:00", new { frequency = "weekly" });
 
         await user.SendAsync(HttpMethod.Delete, $"/api/events/{id}/occurrences/2027-01-11");
@@ -66,7 +70,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Changing_the_time_of_a_series_does_not_bring_cancelled_dates_back()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var id = await user.AddEventAsync("Ders", "04 09:00", "04 12:00", new { frequency = "weekly", until = "2027-01-18" });
         await user.SendAsync(HttpMethod.Delete, $"/api/events/{id}/occurrences/2027-01-11");
 
@@ -81,7 +85,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task A_date_moved_beyond_the_end_of_its_series_is_still_shown()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         var id = await user.AddEventAsync("Ders", "04 09:00", "04 12:00", new { frequency = "weekly", until = "2027-01-11" });
 
         await user.SendAsync(HttpMethod.Put, $"/api/events/{id}/occurrences/2027-01-11", TestUser.Event("Ders", "28 09:00", "28 12:00"));
@@ -92,7 +96,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task An_event_across_midnight_belongs_to_both_days()
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
         await user.AddEventAsync("Gece treni", "05 22:00", "06 10:00", new { frequency = "weekly" });
 
         Assert.Single(await user.EventsAsync("05", "05"));
@@ -128,7 +132,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [MemberData(nameof(InvalidEvents), DisableDiscoveryEnumeration = true)]
     public async Task Invalid_events_are_refused(string reason, object request)
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
 
         Assert.True((HttpStatusCode.BadRequest, "invalid_request") == await user.FailAsync(HttpMethod.Post, "/api/events", request), reason);
         Assert.Empty(await user.EventsAsync());
@@ -141,7 +145,7 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [InlineData("9999-12-30", "9999-12-31")]
     public async Task Ranges_that_make_no_sense_are_refused(string from, string to)
     {
-        var user = await TestUser.RegisterAsync(App);
+        var user = await NewUserAsync();
 
         Assert.Equal(
             (HttpStatusCode.BadRequest, "invalid_range"),
@@ -151,8 +155,8 @@ public sealed class EventTests(DayWellApp app) : ApiTest(app)
     [Fact]
     public async Task Nobody_can_see_or_change_the_events_of_someone_else()
     {
-        var owner = await TestUser.RegisterAsync(App);
-        var stranger = await TestUser.RegisterAsync(App);
+        var owner = await NewUserAsync();
+        var stranger = await NewUserAsync();
         var id = await owner.AddEventAsync("Ders", "04 09:00", "04 12:00", new { frequency = "daily" });
         var request = TestUser.Event("Benim", "04 09:00", "04 12:00");
 

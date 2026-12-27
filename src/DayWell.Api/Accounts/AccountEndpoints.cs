@@ -2,14 +2,15 @@ using System.Security.Claims;
 using DayWell.Api.Calendars;
 using DayWell.Api.Common;
 using DayWell.Api.Data;
+using DayWell.Api.Devices;
 using DayWell.Api.Email;
+using DayWell.Core;
+using DayWell.Core.Common;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Npgsql;
-using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace DayWell.Api.Accounts;
 
@@ -98,7 +99,7 @@ public static class AccountEndpoints
                 ? result.Succeeded
                 : throw new InvalidOperationException($"The account was refused: {result}");
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException exception) when (exception.IsDuplicate())
         {
             // Someone registered the same address between the check and the insert.
             return false;
@@ -106,24 +107,16 @@ public static class AccountEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Login(
-        LoginRequest request, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+        LoginRequest request, PasswordCheck passwords, SignInManager<AppUser> signIn)
     {
-        var user = await users.FindByNameAsync(request.Email);
-        var result = user is null
-            ? SignInResult.Failed
-            : await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        var (user, problem) = await passwords.CheckAsync(request.Email, request.Password);
 
-        if (result.IsLockedOut)
+        if (user is null)
         {
-            return Problems.Unauthorized("locked_out", "Too many failed attempts. Try again in a few minutes.");
+            return problem!.ToResult();
         }
 
-        if (!result.Succeeded)
-        {
-            return Problems.Unauthorized("wrong_credentials", "The address or the password is wrong.");
-        }
-
-        await signIn.SignInAsync(user!, isPersistent: true);
+        await signIn.SignInAsync(user, isPersistent: true);
         return TypedResults.NoContent();
     }
 
@@ -155,13 +148,7 @@ public static class AccountEndpoints
         }
 
         await calendars.ChangeAsync(
-            guest.Id,
-            calendar =>
-            {
-                DemoData.AddTo(db, calendar, clock);
-                return Task.FromResult(true);
-            },
-            cancellation);
+            guest.Id, (calendar, change) => calendar.Import(DemoData.For(calendar, change), change), cancellation);
 
         await signIn.SignInAsync(guest, isPersistent: true);
         return TypedResults.NoContent();
@@ -175,6 +162,11 @@ public static class AccountEndpoints
             // Nobody can sign in to a guest account again.
             var id = principal.Id();
             await db.Users.Where(u => u.Id == id && u.IsGuest).ExecuteDeleteAsync(cancellation);
+        }
+
+        if (principal.FindFirstValue(DeviceAuthentication.DeviceClaim) is { } device)
+        {
+            await db.Devices.Where(d => d.Id == Guid.Parse(device)).ExecuteDeleteAsync(cancellation);
         }
 
         await signIn.SignOutAsync();
@@ -212,13 +204,19 @@ public static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> ResetPassword(ResetPasswordRequest request, UserManager<AppUser> users)
+    private static async Task<Results<NoContent, ProblemHttpResult>> ResetPassword(
+        ResetPasswordRequest request, UserManager<AppUser> users, AppDbContext db, CancellationToken cancellation)
     {
         var user = await users.FindByIdAsync(request.User.ToString());
 
-        return user is not null && (await users.ResetPasswordAsync(user, request.Token, request.Password)).Succeeded
-            ? TypedResults.NoContent()
-            : LinkExpired();
+        if (user is null || !(await users.ResetPasswordAsync(user, request.Token, request.Password)).Succeeded)
+        {
+            return LinkExpired();
+        }
+
+        // Whoever knew the old password has to leave. Browsers are signed out by Identity.
+        await db.Devices.Where(device => device.UserId == user.Id).ExecuteDeleteAsync(cancellation);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAccount(

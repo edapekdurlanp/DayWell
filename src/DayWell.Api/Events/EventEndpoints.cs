@@ -2,7 +2,8 @@ using System.Security.Claims;
 using DayWell.Api.Calendars;
 using DayWell.Api.Common;
 using DayWell.Api.Data;
-using DayWell.Api.Reminders;
+using DayWell.Core;
+using DayWell.Core.Events;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,114 +30,38 @@ public static class EventEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    private static Task<Results<Created<EventResponse>, ProblemHttpResult>> Create(
-        EventRequest request,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        ReminderSchedule reminders,
-        CancellationToken cancellation) =>
-        calendars.ChangeAsync<Results<Created<EventResponse>, ProblemHttpResult>>(
-            user.Id(),
-            async calendar =>
-            {
-                if (await db.Events.CountAsync(e => e.UserId == calendar.UserId, cancellation) >= Limits.EventsPerUser)
-                {
-                    return Problems.LimitReached($"A calendar holds at most {Limits.EventsPerUser} events.");
-                }
+    private static async Task<Results<Created<EventResponse>, ProblemHttpResult>> Create(
+        EventRequest request, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation)
+    {
+        var (added, problem) = await calendars.ChangeAsync(
+            user.Id(), (calendar, change) => calendar.AddEvent(request, change), cancellation);
 
-                var calendarEvent = new CalendarEvent { UserId = calendar.UserId, Title = request.Title };
-                request.CopyTo(calendarEvent);
-                db.Events.Add(calendarEvent);
-                await reminders.UpdateAsync(calendarEvent, calendar, cancellation);
-
-                return TypedResults.Created($"/api/events/{calendarEvent.Id}", EventResponse.From(calendarEvent));
-            },
-            cancellation);
+        return added is null ? problem!.ToResult() : TypedResults.Created($"/api/events/{added.Id}", added);
+    }
 
     private static async Task<Results<Ok<EventResponse>, ProblemHttpResult>> Get(
         Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken cancellation) =>
-        await FindAsync(db, user.Id(), id, cancellation) is { } calendarEvent
+        await db.Events.AsNoTracking().Of(user.Id()).SingleOrDefaultAsync(e => e.Id == id, cancellation) is { } calendarEvent
             ? TypedResults.Ok(EventResponse.From(calendarEvent))
-            : Problems.NotFound();
+            : Problem.NotFound.ToResult();
 
-    private static Task<Results<NoContent, ProblemHttpResult>> Update(
-        Guid id,
-        EventRequest request,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        ReminderSchedule reminders,
-        CancellationToken cancellation) =>
-        ChangeAsync(id, user, db, calendars, reminders, calendarEvent => { request.CopyTo(calendarEvent); return true; }, cancellation);
+    private static async Task<Results<NoContent, ProblemHttpResult>> Update(
+        Guid id, EventRequest request, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.ChangeEvent(id, request, change), cancellation))
+        .OrNoContent();
 
-    private static Task<Results<NoContent, ProblemHttpResult>> Delete(
-        Guid id, ClaimsPrincipal user, AppDbContext db, CalendarWriter calendars, CancellationToken cancellation) =>
-        calendars.ChangeAsync<Results<NoContent, ProblemHttpResult>>(
-            user.Id(),
-            async calendar =>
-            {
-                if (await FindAsync(db, calendar.UserId, id, cancellation) is not { } calendarEvent)
-                {
-                    return Problems.NotFound();
-                }
+    private static async Task<Results<NoContent, ProblemHttpResult>> Delete(
+        Guid id, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.RemoveEvent(id, change), cancellation))
+        .OrNoContent();
 
-                db.Events.Remove(calendarEvent);
-                return TypedResults.NoContent();
-            },
-            cancellation);
+    private static async Task<Results<NoContent, ProblemHttpResult>> ChangeOccurrence(
+        Guid id, DateOnly date, OccurrenceRequest request, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.ChangeOccurrence(id, date, request, change), cancellation))
+        .OrNoContent();
 
-    private static Task<Results<NoContent, ProblemHttpResult>> ChangeOccurrence(
-        Guid id,
-        DateOnly date,
-        OccurrenceRequest request,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        ReminderSchedule reminders,
-        CancellationToken cancellation) =>
-        ChangeAsync(
-            id,
-            user,
-            db,
-            calendars,
-            reminders,
-            calendarEvent => calendarEvent.ChangeOccurrence(date, request.Title.Trim(), request.Start, request.End),
-            cancellation);
-
-    private static Task<Results<NoContent, ProblemHttpResult>> CancelOccurrence(
-        Guid id,
-        DateOnly date,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        ReminderSchedule reminders,
-        CancellationToken cancellation) =>
-        ChangeAsync(id, user, db, calendars, reminders, calendarEvent => calendarEvent.CancelOccurrence(date), cancellation);
-
-    /// <param name="change">Returns false if there is nothing to change on that date.</param>
-    private static Task<Results<NoContent, ProblemHttpResult>> ChangeAsync(
-        Guid id,
-        ClaimsPrincipal user,
-        AppDbContext db,
-        CalendarWriter calendars,
-        ReminderSchedule reminders,
-        Func<CalendarEvent, bool> change,
-        CancellationToken cancellation) =>
-        calendars.ChangeAsync<Results<NoContent, ProblemHttpResult>>(
-            user.Id(),
-            async calendar =>
-            {
-                if (await FindAsync(db, calendar.UserId, id, cancellation) is not { } calendarEvent || !change(calendarEvent))
-                {
-                    return Problems.NotFound();
-                }
-
-                await reminders.UpdateAsync(calendarEvent, calendar, cancellation);
-                return TypedResults.NoContent();
-            },
-            cancellation);
-
-    private static Task<CalendarEvent?> FindAsync(AppDbContext db, Guid userId, Guid id, CancellationToken cancellation) =>
-        db.Events.Include(e => e.Exceptions).SingleOrDefaultAsync(e => e.Id == id && e.UserId == userId, cancellation);
+    private static async Task<Results<NoContent, ProblemHttpResult>> CancelOccurrence(
+        Guid id, DateOnly date, ClaimsPrincipal user, CalendarWriter calendars, CancellationToken cancellation) =>
+        (await calendars.ChangeAsync(user.Id(), (calendar, change) => calendar.CancelOccurrence(id, date, change), cancellation))
+        .OrNoContent();
 }

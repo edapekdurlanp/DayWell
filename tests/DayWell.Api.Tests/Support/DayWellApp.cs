@@ -13,7 +13,7 @@ using Microsoft.Extensions.Hosting;
 namespace DayWell.Api.Tests.Support;
 
 /// <summary>The real application with its own database, a clock the test can set and mails that go nowhere.</summary>
-public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program>
+public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program>, ICalendarPlace
 {
     /// <summary>Monday, 4 January 2027, 08:00 in Istanbul.</summary>
     public static readonly DateTimeOffset MondayMorning = new(2027, 1, 4, 5, 0, 0, TimeSpan.Zero);
@@ -26,6 +26,8 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
 
     protected virtual int CredentialsPerMinute => 100_000;
 
+    protected virtual int SyncsPerMinute => 100_000;
+
     /// <summary>Usually off, because tests decide themselves when mails and reminders are sent.</summary>
     protected virtual bool WorksInBackground => false;
 
@@ -36,6 +38,7 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
         builder.UseSetting("PublicUrl", "https://daywell.test");
         builder.UseSetting("RateLimits:CredentialsPerMinute", CredentialsPerMinute.ToString());
         builder.UseSetting("RateLimits:DemosPerHour", "100000");
+        builder.UseSetting("RateLimits:SyncsPerMinute", SyncsPerMinute.ToString());
 
         // Unhandled exceptions are still logged. EF also reports errors that the application expects and handles.
         builder.UseSetting("Logging:LogLevel:Default", "Error");
@@ -58,6 +61,8 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
         });
     }
+
+    public Task<TestUser> NewUserAsync() => TestUser.RegisterAsync(this);
 
     /// <summary>The mails that requests have queued since the last call.</summary>
     public List<Mail> TakeQueuedMails()
@@ -86,6 +91,9 @@ public class DayWellApp(PostgresServer postgres) : WebApplicationFactory<Program
 public sealed class TestClock : TimeProvider
 {
     public DateTimeOffset Now { get; set; }
+
+    /// <param name="time">Day in January and time in Istanbul, for example "05 14:30".</param>
+    public void SetTo(string time) => Now = new DateTimeOffset(TestUser.Time(time), TimeSpan.FromHours(3)).ToUniversalTime();
 
     public override DateTimeOffset GetUtcNow() => Now;
 }

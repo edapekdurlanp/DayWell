@@ -9,6 +9,12 @@ internal sealed class Placement(TaskState task, List<TimeRange> parts, FreeTime 
     /// <param name="mayShorten">Whether existing parts may give minutes away.</param>
     public void Complete(IReadOnlyList<TimeRange> before, bool mayShorten)
     {
+        // True for most tasks, and this is asked for every task in every attempt to find a better plan.
+        if (Missing <= 0)
+        {
+            return;
+        }
+
         var emptiedDays = EmptiedDays(before);
 
         // Without emptied days the task simply got longer, so it may grow wherever it is.

@@ -115,45 +115,70 @@ namespace DayWell.Api.Data.Migrations
                     b.ToTable("users", (string)null);
                 });
 
-            modelBuilder.Entity("DayWell.Api.Calendars.UserCalendar", b =>
+            modelBuilder.Entity("DayWell.Api.Devices.Device", b =>
                 {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("LastOperation")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_operation");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.Property<TimeOnly?>("BreakEnd")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("break_end");
+                    b.HasKey("Id")
+                        .HasName("pk_devices");
 
-                    b.Property<TimeOnly?>("BreakStart")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("break_start");
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_devices_token_hash");
 
-                    b.Property<TimeOnly>("DayEnd")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("day_end");
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_devices_user_id");
 
-                    b.Property<TimeOnly>("DayStart")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("day_start");
-
-                    b.Property<int>("PlanDays")
-                        .HasColumnType("integer")
-                        .HasColumnName("plan_days");
-
-                    b.Property<string>("TimeZoneId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("time_zone_id");
-
-                    b.HasKey("UserId")
-                        .HasName("pk_user_calendars");
-
-                    b.ToTable("user_calendars", (string)null);
+                    b.ToTable("devices", (string)null);
                 });
 
-            modelBuilder.Entity("DayWell.Api.Events.CalendarEvent", b =>
+            modelBuilder.Entity("DayWell.Api.Reminders.EventReminder", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<DateTime>("OccurrenceStart")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("occurrence_start");
+
+                    b.HasKey("EventId")
+                        .HasName("pk_event_reminders");
+
+                    b.HasIndex("DueAt")
+                        .HasDatabaseName("ix_event_reminders_due_at");
+
+                    b.ToTable("event_reminders", (string)null);
+                });
+
+            modelBuilder.Entity("DayWell.Core.Events.CalendarEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -209,7 +234,7 @@ namespace DayWell.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("DayWell.Api.Events.EventException", b =>
+            modelBuilder.Entity("DayWell.Core.Events.EventException", b =>
                 {
                     b.Property<Guid>("EventId")
                         .HasColumnType("uuid")
@@ -242,7 +267,7 @@ namespace DayWell.Api.Data.Migrations
                     b.ToTable("event_exceptions", (string)null);
                 });
 
-            modelBuilder.Entity("DayWell.Api.Plans.PlanProposal", b =>
+            modelBuilder.Entity("DayWell.Core.Plans.PlanProposal", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -281,34 +306,7 @@ namespace DayWell.Api.Data.Migrations
                     b.ToTable("plan_proposals", (string)null);
                 });
 
-            modelBuilder.Entity("DayWell.Api.Reminders.EventReminder", b =>
-                {
-                    b.Property<Guid>("EventId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("event_id");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer")
-                        .HasColumnName("attempts");
-
-                    b.Property<DateTimeOffset>("DueAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("due_at");
-
-                    b.Property<DateTime>("OccurrenceStart")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("occurrence_start");
-
-                    b.HasKey("EventId")
-                        .HasName("pk_event_reminders");
-
-                    b.HasIndex("DueAt")
-                        .HasDatabaseName("ix_event_reminders_due_at");
-
-                    b.ToTable("event_reminders", (string)null);
-                });
-
-            modelBuilder.Entity("DayWell.Api.Tasks.PlanBlock", b =>
+            modelBuilder.Entity("DayWell.Core.Tasks.PlanBlock", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -342,7 +340,7 @@ namespace DayWell.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("DayWell.Api.Tasks.TaskItem", b =>
+            modelBuilder.Entity("DayWell.Core.Tasks.TaskItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -388,6 +386,52 @@ namespace DayWell.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_tasks_minutes", "minutes > 0");
                         });
+                });
+
+            modelBuilder.Entity("DayWell.Core.UserCalendar", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<TimeOnly?>("BreakEnd")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("break_end");
+
+                    b.Property<TimeOnly?>("BreakStart")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("break_start");
+
+                    b.Property<DateTimeOffset?>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<TimeOnly>("DayEnd")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("day_end");
+
+                    b.Property<TimeOnly>("DayStart")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("day_start");
+
+                    b.Property<int>("PlanDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("plan_days");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_calendars");
+
+                    b.ToTable("user_calendars", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -494,49 +538,19 @@ namespace DayWell.Api.Data.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
-            modelBuilder.Entity("DayWell.Api.Calendars.UserCalendar", b =>
-                {
-                    b.HasOne("DayWell.Api.Accounts.AppUser", null)
-                        .WithOne("Calendar")
-                        .HasForeignKey("DayWell.Api.Calendars.UserCalendar", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_user_calendars_users_user_id");
-                });
-
-            modelBuilder.Entity("DayWell.Api.Events.CalendarEvent", b =>
+            modelBuilder.Entity("DayWell.Api.Devices.Device", b =>
                 {
                     b.HasOne("DayWell.Api.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_events_users_user_id");
-                });
-
-            modelBuilder.Entity("DayWell.Api.Events.EventException", b =>
-                {
-                    b.HasOne("DayWell.Api.Events.CalendarEvent", null)
-                        .WithMany("Exceptions")
-                        .HasForeignKey("EventId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_event_exceptions_events_event_id");
-                });
-
-            modelBuilder.Entity("DayWell.Api.Plans.PlanProposal", b =>
-                {
-                    b.HasOne("DayWell.Api.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_plan_proposals_users_user_id");
+                        .HasConstraintName("fk_devices_users_user_id");
                 });
 
             modelBuilder.Entity("DayWell.Api.Reminders.EventReminder", b =>
                 {
-                    b.HasOne("DayWell.Api.Events.CalendarEvent", null)
+                    b.HasOne("DayWell.Core.Events.CalendarEvent", null)
                         .WithOne()
                         .HasForeignKey("DayWell.Api.Reminders.EventReminder", "EventId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -544,26 +558,64 @@ namespace DayWell.Api.Data.Migrations
                         .HasConstraintName("fk_event_reminders_events_event_id");
                 });
 
-            modelBuilder.Entity("DayWell.Api.Tasks.PlanBlock", b =>
+            modelBuilder.Entity("DayWell.Core.Events.CalendarEvent", b =>
                 {
-                    b.HasOne("DayWell.Api.Tasks.TaskItem", "Task")
+                    b.HasOne("DayWell.Core.UserCalendar", null)
+                        .WithMany("Events")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_events_user_calendars_user_id");
+                });
+
+            modelBuilder.Entity("DayWell.Core.Events.EventException", b =>
+                {
+                    b.HasOne("DayWell.Core.Events.CalendarEvent", null)
+                        .WithMany("Exceptions")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_exceptions_events_event_id");
+                });
+
+            modelBuilder.Entity("DayWell.Core.Plans.PlanProposal", b =>
+                {
+                    b.HasOne("DayWell.Core.UserCalendar", null)
+                        .WithOne("Proposal")
+                        .HasForeignKey("DayWell.Core.Plans.PlanProposal", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_proposals_user_calendars_user_id");
+                });
+
+            modelBuilder.Entity("DayWell.Core.Tasks.PlanBlock", b =>
+                {
+                    b.HasOne("DayWell.Core.Tasks.TaskItem", null)
                         .WithMany("Blocks")
                         .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_plan_blocks_tasks_task_id");
-
-                    b.Navigation("Task");
                 });
 
-            modelBuilder.Entity("DayWell.Api.Tasks.TaskItem", b =>
+            modelBuilder.Entity("DayWell.Core.Tasks.TaskItem", b =>
                 {
-                    b.HasOne("DayWell.Api.Accounts.AppUser", null)
-                        .WithMany()
+                    b.HasOne("DayWell.Core.UserCalendar", null)
+                        .WithMany("Tasks")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_tasks_users_user_id");
+                        .HasConstraintName("fk_tasks_user_calendars_user_id");
+                });
+
+            modelBuilder.Entity("DayWell.Core.UserCalendar", b =>
+                {
+                    b.HasOne("DayWell.Api.Accounts.AppUser", null)
+                        .WithOne("Calendar")
+                        .HasForeignKey("DayWell.Core.UserCalendar", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_calendars_users_user_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -602,14 +654,23 @@ namespace DayWell.Api.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("DayWell.Api.Events.CalendarEvent", b =>
+            modelBuilder.Entity("DayWell.Core.Events.CalendarEvent", b =>
                 {
                     b.Navigation("Exceptions");
                 });
 
-            modelBuilder.Entity("DayWell.Api.Tasks.TaskItem", b =>
+            modelBuilder.Entity("DayWell.Core.Tasks.TaskItem", b =>
                 {
                     b.Navigation("Blocks");
+                });
+
+            modelBuilder.Entity("DayWell.Core.UserCalendar", b =>
+                {
+                    b.Navigation("Events");
+
+                    b.Navigation("Proposal");
+
+                    b.Navigation("Tasks");
                 });
 #pragma warning restore 612, 618
         }

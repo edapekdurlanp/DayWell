@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace DayWell.Api.Common;
+namespace DayWell.Core.Common;
 
 public static class Limits
 {

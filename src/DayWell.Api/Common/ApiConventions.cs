@@ -1,5 +1,4 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using DayWell.Core.Common;
 
 namespace DayWell.Api.Common;
 
@@ -8,16 +7,7 @@ public static class ApiConventions
 {
     public static void AddApiConventions(this IHostApplicationBuilder builder)
     {
-        builder.Services.ConfigureHttpJsonOptions(options =>
-        {
-            var json = options.SerializerOptions;
-            json.NumberHandling = JsonNumberHandling.Strict;
-            json.RespectNullableAnnotations = true;
-            json.RespectRequiredConstructorParameters = true;
-            json.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
-            json.Converters.Add(new LocalDateTimeConverter());
-            json.Converters.Add(new TimeOfDayConverter());
-        });
+        builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.UseCalendarFormats());
 
         // Unreadable JSON is the client's mistake. Answer with 400 in development too, instead of an exception page.
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
@@ -36,12 +26,8 @@ public static class ApiConventions
 
             if (context.ProblemDetails is HttpValidationProblemDetails invalid)
             {
-                invalid.Errors = invalid.Errors.ToDictionary(field => NameInJson(field.Key), field => field.Value);
+                invalid.Errors = invalid.Errors.ToDictionary(field => JsonFormats.NameInJson(field.Key), field => field.Value);
             }
         });
     }
-
-    /// <summary>"Repeat.Until" is called "repeat.until" in a request.</summary>
-    private static string NameInJson(string path) =>
-        string.Join('.', path.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
 }

@@ -28,6 +28,7 @@ public sealed class SecurityTests(DayWellApp app) : ApiTest(app)
                 "/api/account/logout",
                 "/api/account/register",
                 "/api/account/reset-password",
+                "/api/devices",
                 "/api/session",
             ],
             open);
