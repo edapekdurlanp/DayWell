@@ -3,7 +3,6 @@
     <!-- The page has only one look, so the dialogs of the phone do not turn dark either. -->
     <style name="Theme.daywell" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
-        <item name="android:statusBarColor">@color/background</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

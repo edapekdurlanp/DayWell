@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACKGROUNDS, DEFAULT_BACKGROUND, tonesOf } from './background.ts'
+import { BACKGROUNDS, DEFAULT_BACKGROUND, isDark, tonesOf } from './background.ts'
 import { contrast, fromHsl, isColor, toHsl } from './color.ts'
 import { read } from './preferences.ts'
 
@@ -33,6 +33,10 @@ describe('the background', () => {
         expect(contrast(text, dark), `hue ${hue}, lightness ${lightness}`).toBeGreaterThan(4)
       }
     }
+  })
+
+  it('is dark at night only', () => {
+    expect(BACKGROUNDS.filter(([color]) => isDark(color)).map(([, name]) => name)).toEqual(['Gece'])
   })
 
   it('stays inside the possible colors for black and white', () => {

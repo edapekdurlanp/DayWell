@@ -43,6 +43,8 @@ export function tonesOf(base: Color): Tones {
   }
 }
 
+export const isDark = (background: Color) => tonesOf(background).text === WHITE
+
 /** Colors the page. The calendar itself stands in front of it on a see-through canvas. */
 export function paintBackground(color: Color) {
   const { light, base, dark, text } = tonesOf(color)
