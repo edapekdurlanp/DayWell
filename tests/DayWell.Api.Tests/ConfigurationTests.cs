@@ -1,0 +1,82 @@
+using System.Net;
+using System.Text.Json;
+using DayWell.Api.Data;
+using DayWell.Api.Email;
+using Microsoft.Extensions.Options;
+using Npgsql;
+
+namespace DayWell.Api.Tests;
+
+public sealed class ConfigurationTests
+{
+    [Fact]
+    public void A_database_address_is_translated()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(
+            ConnectionString.Normalize("postgresql://day%40well:p%3Aa%2Fss@db.example.com/calendar?sslmode=verify-full&channel_binding=require"));
+
+        Assert.Equal("db.example.com", connection.Host);
+        Assert.Equal(5432, connection.Port);
+        Assert.Equal("calendar", connection.Database);
+        Assert.Equal("day@well", connection.Username);
+        Assert.Equal("p:a/ss", connection.Password);
+        Assert.Equal(SslMode.VerifyFull, connection.SslMode);
+    }
+
+    [Theory]
+    [InlineData("Host=localhost;Port=5433;Database=daywell;Username=daywell;Password=a:b/c")]
+    [InlineData("Server=localhost;Database=daywell")]
+    public void An_npgsql_connection_string_is_left_alone(string value) => Assert.Equal(value, ConnectionString.Normalize(value));
+
+    [Theory]
+    [InlineData(EmailProvider.Log, "", "", true)]
+    [InlineData(EmailProvider.Smtp, "daywell@example.com", "", true)]
+    [InlineData(EmailProvider.Smtp, "", "", false)]
+    [InlineData(EmailProvider.Brevo, "daywell@example.com", "key", true)]
+    [InlineData(EmailProvider.Brevo, "daywell@example.com", "", false)]
+    public void Incomplete_mail_settings_are_noticed(EmailProvider provider, string from, string key, bool isComplete) =>
+        Assert.Equal(isComplete, new EmailOptions { Provider = provider, FromAddress = from, BrevoApiKey = key }.IsComplete);
+
+    [Fact]
+    public async Task Brevo_gets_the_mail_in_its_own_format()
+    {
+        var server = new RecordingHandler(HttpStatusCode.Created);
+        var options = Options.Create(new EmailOptions { Provider = EmailProvider.Brevo, FromAddress = "daywell@example.com", BrevoApiKey = "gizli" });
+
+        await new BrevoMailer(new HttpClient(server), options).SendAsync(
+            new Mail("ada@example.com", "Hatırlatma", "metin", "<p>metin</p>"), TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://api.brevo.com/v3/smtp/email", server.Address);
+        Assert.Equal("gizli", server.ApiKey);
+        Assert.Equal("daywell@example.com", server.Body.GetProperty("sender").GetProperty("email").GetString());
+        Assert.Equal("ada@example.com", server.Body.GetProperty("to")[0].GetProperty("email").GetString());
+        Assert.Equal("Hatırlatma", server.Body.GetProperty("subject").GetString());
+        Assert.Equal("<p>metin</p>", server.Body.GetProperty("htmlContent").GetString());
+    }
+
+    [Fact]
+    public async Task A_refusal_by_Brevo_counts_as_a_failure()
+    {
+        var mailer = new BrevoMailer(new HttpClient(new RecordingHandler(HttpStatusCode.Unauthorized)), Options.Create(new EmailOptions { BrevoApiKey = "eski" }));
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => mailer.SendAsync(new Mail("ada@example.com", "Konu", "metin", "metin"), TestContext.Current.CancellationToken));
+    }
+
+    private sealed class RecordingHandler(HttpStatusCode answer) : HttpMessageHandler
+    {
+        public string? Address { get; private set; }
+
+        public string? ApiKey { get; private set; }
+
+        public JsonElement Body { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Address = request.RequestUri!.ToString();
+            ApiKey = request.Headers.GetValues("api-key").Single();
+            Body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)).RootElement;
+            return new HttpResponseMessage(answer);
+        }
+    }
+}

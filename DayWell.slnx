@@ -4,6 +4,7 @@
     <Project Path="src/DayWell.Planning/DayWell.Planning.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DayWell.Api.Tests/DayWell.Api.Tests.csproj" />
     <Project Path="tests/DayWell.Planning.Tests/DayWell.Planning.Tests.csproj" />
   </Folder>
 </Solution>
