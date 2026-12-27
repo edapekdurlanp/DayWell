@@ -23,7 +23,8 @@ export function BottomLine({ month, today, view, navigation }: Props) {
   const proposal = useProposal(isSignedIn).data
 
   if (session.isError || (isSignedIn && calendar.isError)) {
-    const retry = () => void (session.isError ? session : calendar).refetch()
+    // An app asks nobody else for its calendar. If that did not start, only the whole page can start it again.
+    const retry = () => (isApp ? location.reload() : void (session.isError ? session : calendar).refetch())
     return (
       <Line text={isApp ? messageOf(session.error ?? calendar.error) : 'Takvime ulaşılamıyor.'}>
         <button type="button" className="button is-primary" onClick={retry}>Yeniden dene</button>

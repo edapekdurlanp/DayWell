@@ -31,7 +31,7 @@ const MESSAGES: Record<string, string> = {
   invalid_request: 'Girdiğin bilgilerden biri geçerli değil.',
   unsent_changes: 'Bazı değişikliklerin henüz hesabına ulaşmadı. İnternete bağlanıp yeniden dene.',
   other_account: 'Bu cihazda önceki hesabın gönderilmemiş değişiklikleri var. O hesaba giriş yap ya da Ayarlar’dan çıkış yap.',
-  engine_failed: 'Takvim bu cihazda başlatılamadı. Cihazının yazılımını güncelleyip yeniden dene.',
+  engine_failed: 'Takvim başlatılamadı. Yeniden dene, olmazsa cihazının yazılımını güncelle.',
 }
 
 /** What to say about fields that the browser does not check itself. */
