@@ -11,6 +11,8 @@ services:
       Email__Provider: Smtp
       Email__FromAddress: daywell@example.com
       Email__SmtpHost: mail
+      Email__SmtpPort: 1025
+      Email__SmtpAllowPlaintext: "true"
     depends_on:
       db:
         condition: service_healthy

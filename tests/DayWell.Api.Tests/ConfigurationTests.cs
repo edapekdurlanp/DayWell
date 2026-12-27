@@ -1,7 +1,10 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using DayWell.Api.Data;
 using DayWell.Api.Email;
+using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -61,6 +64,62 @@ public sealed class ConfigurationTests
 
         await Assert.ThrowsAsync<HttpRequestException>(
             () => mailer.SendAsync(new Mail("ada@example.com", "Konu", "metin", "metin"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Mail_is_not_sent_over_an_open_connection()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        var options = new EmailOptions
+        {
+            Provider = EmailProvider.Smtp,
+            FromAddress = "daywell@example.com",
+            SmtpHost = "127.0.0.1",
+            SmtpPort = ((IPEndPoint)server.LocalEndpoint).Port,
+        };
+
+        var sending = new SmtpMailer(Options.Create(options)).SendAsync(
+            new Mail("ada@example.com", "Konu", "metin", "metin"), TestContext.Current.CancellationToken);
+
+        // A server that greets politely but does not offer encryption.
+        using var connection = await server.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+        await using var writer = new StreamWriter(connection.GetStream()) { AutoFlush = true, NewLine = "\r\n" };
+        using var reader = new StreamReader(connection.GetStream());
+        await writer.WriteLineAsync("220 test");
+        Assert.StartsWith("EHLO", await reader.ReadLineAsync(TestContext.Current.CancellationToken));
+        await writer.WriteLineAsync("250 test");
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => sending);
+    }
+
+    [Theory]
+    [InlineData("Development", true)]
+    [InlineData("Production", false)]
+    public async Task Links_from_mails_only_reach_the_log_during_development(string environment, bool isLogged)
+    {
+        var log = new RecordingLogger();
+        var mailer = new LogMailer(log, new HostingEnvironment { EnvironmentName = environment });
+
+        await mailer.SendAsync(
+            new Mail("ada@example.com", "Yeni şifre belirle", "https://daywell.test/sifre-yenile?token=gizli", ""), TestContext.Current.CancellationToken);
+
+        Assert.Equal(isLogged, log.Text.Contains("token=gizli"));
+        Assert.Equal(isLogged, log.Text.Contains("ada@example.com"));
+        Assert.NotEmpty(log.Text);
+    }
+
+    private sealed class RecordingLogger : ILogger<LogMailer>
+    {
+        public string Text { get; private set; } = "";
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Text += formatter(state, exception);
     }
 
     private sealed class RecordingHandler(HttpStatusCode answer) : HttpMessageHandler

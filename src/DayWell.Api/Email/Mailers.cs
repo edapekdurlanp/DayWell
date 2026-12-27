@@ -6,16 +6,26 @@ using MimeKit;
 
 namespace DayWell.Api.Email;
 
-internal sealed class LogMailer(ILogger<LogMailer> logger) : IMailer
+/// <summary>Sends nothing. During development the mail is written to the log, so that its link can be opened.</summary>
+public sealed class LogMailer(ILogger<LogMailer> logger, IHostEnvironment environment) : IMailer
 {
     public Task SendAsync(Mail mail, CancellationToken cancellation)
     {
-        logger.LogInformation("Mail to {To}: {Subject}\n{Text}", mail.To, mail.Subject, mail.Text);
+        // Mails contain addresses and links that work like a password. They do not belong in the log of a real server.
+        if (environment.IsDevelopment())
+        {
+            logger.LogInformation("Mail to {To}: {Subject}\n{Text}", mail.To, mail.Subject, mail.Text);
+        }
+        else
+        {
+            logger.LogWarning("No mail provider is configured, so a mail was not sent");
+        }
+
         return Task.CompletedTask;
     }
 }
 
-internal sealed class SmtpMailer(IOptions<EmailOptions> options) : IMailer
+public sealed class SmtpMailer(IOptions<EmailOptions> options) : IMailer
 {
     /// <summary>A reminder stays locked while its mail goes out, so a server that does not answer must not hold it for long.</summary>
     internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
@@ -31,7 +41,7 @@ internal sealed class SmtpMailer(IOptions<EmailOptions> options) : IMailer
         message.Body = new BodyBuilder { TextBody = mail.Text, HtmlBody = mail.Html }.ToMessageBody();
 
         using var client = new SmtpClient { Timeout = (int)Timeout.TotalMilliseconds };
-        await client.ConnectAsync(settings.SmtpHost, settings.SmtpPort, SecureSocketOptions.StartTlsWhenAvailable, cancellation);
+        await client.ConnectAsync(settings.SmtpHost, settings.SmtpPort, Encryption(settings), cancellation);
 
         if (!string.IsNullOrEmpty(settings.SmtpUser))
         {
@@ -41,6 +51,14 @@ internal sealed class SmtpMailer(IOptions<EmailOptions> options) : IMailer
         await client.SendAsync(new SendRequest(message), cancellation);
         await client.DisconnectAsync(quit: true, cancellation);
     }
+
+    /// <summary>Fails instead of falling back to an open connection, unless the settings allow that.</summary>
+    private static SecureSocketOptions Encryption(EmailOptions settings) => settings switch
+    {
+        { SmtpAllowPlaintext: true } => SecureSocketOptions.StartTlsWhenAvailable,
+        { SmtpPort: 465 } => SecureSocketOptions.SslOnConnect,
+        _ => SecureSocketOptions.StartTls,
+    };
 }
 
 /// <summary>https://developers.brevo.com/reference/send-transac-email</summary>

@@ -2,7 +2,7 @@ namespace DayWell.Api.Email;
 
 public enum EmailProvider
 {
-    /// <summary>Writes mails to the log. Nothing is sent.</summary>
+    /// <summary>Nothing is sent.</summary>
     Log,
     Smtp,
 
@@ -20,7 +20,10 @@ public sealed class EmailOptions
 
     public string SmtpHost { get; init; } = "localhost";
 
-    public int SmtpPort { get; init; } = 1025;
+    public int SmtpPort { get; init; } = 587;
+
+    /// <summary>Only for a mail catcher on the same machine, which has no certificate.</summary>
+    public bool SmtpAllowPlaintext { get; init; }
 
     public string? SmtpUser { get; init; }
 
